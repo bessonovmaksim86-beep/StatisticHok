@@ -1,0 +1,23 @@
+# Hockey Statistics project
+
+# Maven / Java
+hockey/backend/target/
+hockey/frontend/node_modules/
+*.class
+
+# Windows
+Thumbs.db
+*.log
+
+# IDE
+.idea/
+*.iml
+
+# Backup
+_desktop_backup/
+bt/
+Dump20260115/
+
+# OS
+.DS_Store
+*.swp

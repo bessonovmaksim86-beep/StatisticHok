@@ -1,0 +1,97 @@
+server:
+  port: 8080
+  address: 0.0.0.0
+  compression:
+    enabled: true
+
+spring:
+  application:
+    name: hockey-stats
+  datasource:
+    # Локальный MySQL того же компьютера. Пароль можно переопределить переменной окружения
+    # DB_PASSWORD, не меняя файл (например: set DB_PASSWORD=... )
+    url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/${DB_SCHEMA:hockey_stats}?useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&createDatabaseIfNotExist=true
+    username: ${DB_USER:root}
+    password: ${DB_PASSWORD:12345}
+    hikari:
+      maximum-pool-size: 10
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  jackson:
+    default-property-inclusion: non_null
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+  web:
+    resources:
+      # Отключаем кеш для index.html, чтобы браузер всегда тянул свежий SPA
+      cache:
+        period: 0
+      # Кэш-бастинг: JS/CSS файлы имеют хеш в имени, кеш можно включить на годы
+      static-locations: classpath:/static/
+
+# Источники данных. Ключ the-odds-api подставляется переменной окружения,
+# чтобы он не лежал в репозитории.
+feed:
+  nhl:
+    base-url: https://api-web.nhle.com/v1
+    enabled: true
+  khl:
+    base-url: https://www.khl.ru
+    enabled: false
+  odds:
+    base-url: https://api.the-odds-api.com/v4
+    api-key: ${ODDS_API_KEY:}
+    enabled: false
+    # true — исторический ROI считается только по ставкам с реальной котировкой из odds_line
+    # (берётся минимальная из доступных); ставок без котировки в анализе нет.
+    # false — там, где котировки нет, подставляется синтетический коэффициент по линии.
+    require-real: ${ODDS_REQUIRE_REAL:true}
+    # Подбор будущих ставок идёт только по реальным котировкам: их даёт Marathon
+    # (feed.marathon) — единственный источник, который отдаёт линию на будущие матчи
+    # без ключа и без JS.false — там, где котировки нет, подставляется синтетика.
+    require-real-picks: ${ODDS_REQUIRE_REAL_PICKS:true}
+  # Архив реальных линий line4bet.ru (БК BetCity, данные с 01.01.2021). Доступ без ключа.
+  line4bet:
+    base-url: https://line4bet.ru
+    # Несколько контор через запятую: у каждой свой список событий, а из их котировок
+    # берётся наименьший коэффициент. Одна дата = один запрос на каждую контору.
+    bookmaker: ${LINE4BET_BOOKMAKERS:BetCity,Marathon,Fonbet}
+    pause-ms: 700
+    # При каждом «Обновить» подтягивать линию за последние N дней: котировка
+    # фиксируется до пересчёта, и статистика считается по реальной линии.
+    sync-days: ${LINE4BET_SYNC_DAYS:7}
+    sync-odds: ${LINE4BET_SYNC_ODDS:true}
+  # Marathon live-линия: реальные коэффициенты на будущие матчи
+  # (https://marathonbet.ru/su/betting/Ice+Hockey/)
+  marathon:
+    enabled: ${MARATHON_ENABLED:true}
+    base-url: https://marathonbet.ru
+    list-path: /su/betting/Ice+Hockey/
+    bookmaker: Marathon
+    event-details: true     # скачивать страницы матчей (HANDICAP .5, BOTH_SCORE, полный TOTAL)
+    pause-ms: 400
+    horizon-days: 21
+
+scheduler:
+  # Пересчёт статистики по будильнику (cron, часовой пояс сервера)
+  recalc-cron: "0 30 4 * * *"
+  enabled: true
+
+# Старая база с историческими данными (дамп Dump20260115).
+# Оставляем пустым, чтобы импорт был недоступен; включаем при разовой миграции.
+import:
+  old:
+    url: ${IMPORT_OLD_URL:}
+    user: ${IMPORT_OLD_USER:root}
+    password: ${IMPORT_OLD_PASSWORD:}
+
+logging:
+  level:
+    ru.hockey.stats: INFO
