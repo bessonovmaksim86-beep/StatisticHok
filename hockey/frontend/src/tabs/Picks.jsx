@@ -1,24 +1,35 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { api, kickoffDate, kickoffTime } from '../api.js'
 
 // Стратегии отличаются от методов прогноза: они играют только форy +1,5 по сериям.
 const STRATEGIES = ['Март', 'Заслон', 'Качели', 'Трендовая']
 
-export default function Picks({ league, leagues, setLeague }) {
+// Значение селектора «все чемпионаты»: бэкенд подбирает по каждой лиге отдельно.
+const ALL_LEAGUES = 'ALL'
+
+export default function Picks({ league, leagues }) {
   const [sources, setSources] = useState([])
   // Пустой выбор = все источники; включаем все по умолчанию.
   const [chosen, setChosen] = useState([])
+  // Лига подбора живёт локально: «все чемпионаты» поддерживает только эта вкладка,
+  // и глобальный выбор лиги не должен из-за неё ломать остальные вкладки.
+  const [pickLeague, setPickLeague] = useState(league || ALL_LEAGUES)
   const [from, setFrom] = useState(new Date().toISOString().slice(0, 10))
   const [to, setTo] = useState(new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10))
   const [minCoef, setMinCoef] = useState('1.5')
   const [maxCoef, setMaxCoef] = useState('3.0')
-  const [minRoi, setMinRoi] = useState('0')
-  const [minHit, setMinHit] = useState('0')
+  const [minRoi, setMinRoi] = useState('5')
+  const [minHit, setMinHit] = useState('50')
   const [seasons, setSeasons] = useState('2')
   const [rows, setRows] = useState([])
   const [agree, setAgree] = useState([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  // Номер последнего запроса: ответы, пришедшие позже более нового, отбрасываются,
+  // иначе старые строки «перетирали» свежий результат и фильтр выглядел нерабочим.
+  const reqId = useRef(0)
+
+  useEffect(() => { setPickLeague(league || ALL_LEAGUES) }, [league])
 
   useEffect(() => {
     api.sources().then((ss) => {
@@ -28,28 +39,37 @@ export default function Picks({ league, leagues, setLeague }) {
   }, [])
 
   const load = () => {
+    const id = ++reqId.current
     setError('')
     setBusy(true)
+    const allSources = chosen.length === sources.length
     const params = {
-      league, from, to,
+      league: pickLeague, from, to,
       minCoef, maxCoef: maxCoef || '5.0',
       // Если выбраны все источники — шлём пустой список (бэкенд сам возьмёт все).
-      source: chosen.length === sources.length ? [] : chosen,
+      source: allSources ? [] : chosen,
       minRoi, minHit, seasons, limit: 400
     }
     Promise.all([
       api.picks(params),
-      api.agreement(league, chosen.length === sources.length ? [] : chosen, seasons)
-        .catch(() => [])
+      // Справка «проходимость по числу совпадений» считается в разрезе одной лиги,
+      // поэтому для «всех чемпионатов» её не запрашиваем.
+      pickLeague === ALL_LEAGUES
+        ? Promise.resolve([])
+        : api.agreement(pickLeague, allSources ? [] : chosen, seasons).catch(() => [])
     ])
-      .then(([p, a]) => { setRows(p); setAgree(a) })
-      .catch((e) => setError(e.message))
-      .finally(() => setBusy(false))
+      .then(([p, a]) => {
+        if (id !== reqId.current) return
+        setRows(p)
+        setAgree(a)
+      })
+      .catch((e) => { if (id === reqId.current) setError(e.message) })
+      .finally(() => { if (id === reqId.current) setBusy(false) })
   }
 
   useEffect(() => { if (sources.length) load() },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [league, from, to, minCoef, maxCoef, minRoi, minHit, seasons, chosen])
+    [pickLeague, from, to, minCoef, maxCoef, minRoi, minHit, seasons, chosen])
 
   const toggle = (m) => {
     setChosen((prev) => prev.includes(m) ? prev.filter((x) => x !== m) : [...prev, m])
@@ -67,13 +87,9 @@ export default function Picks({ league, leagues, setLeague }) {
     }
   }, [rows])
 
-  // Вероятность прохода для строки: эмпирическая (по истории совпадений), иначе средняя по методам.
-  const agreeOf = (r) => agree.find((a) => a.matches === r.agree)
-  const hitOf = (r) => {
-    const a = agreeOf(r)
-    if (a && a.stat && a.stat.bets >= 10) return { hit: a.stat.hitRate, roi: a.stat.roi * 100, src: 'совпадения' }
-    return { hit: r.hitRate, roi: Number(r.roi) * 100, src: 'методы' }
-  }
+  // Проход% и ROI — средневзвешенное по источникам из колонки «Кто дал ставку».
+  // Ровно эти же значения бэкенд использует в фильтрах, поэтому видимое и отсеянное совпадают.
+  const hitOf = (r) => ({ hit: r.hitRate, roi: Number(r.roi) * 100 })
 
   const methods = sources.filter((s) => !STRATEGIES.includes(s))
   const strategies = sources.filter((s) => STRATEGIES.includes(s))
@@ -88,15 +104,17 @@ export default function Picks({ league, leagues, setLeague }) {
           Метод предсказывает точный счёт матча — из счёта выводятся конкретные ставки;
           стратегии дают ставку на форy +1,5 по сериям результатов. <b>Одна ставка = одна строка</b>:
           если в неё попали несколько методов, это не повторяющиеся матчи, а одна ставка с
-          несколькими совпадениями. В колонке «Совпадений» — их число, а «Проход%» — доля проходов
-          ставок ровно с таким числом совпадений на истории лиги (не перемножение вероятностей).
-          Если у букмекера целая линия (тотал 2.0, фора +1.0), коэффициент берётся по ней,
-          а проходимость и ROI — по нашей половинной линии (2.5, +1.5); такая строка
+          несколькими совпадениями. В колонке «Совпадений» — их число, а «Проход%» и «ROI» —
+          среднее по источникам из колонки «Кто дал ставку», взвешенное по их выборке.
+          Фильтры «ROI от» и «Проход от» проверяют <b>ровно эти колонки</b>, как и «Коэф от/до» —
+          колонку коэффициента. Если у букмекера целая линия (тотал 2.0, фора +1.0), коэффициент
+          берётся по ней, а проходимость и ROI — по нашей половинной линии (2.5, +1.5); такая строка
           помечена «по 2.0» под коэффициентом.
         </p>
         <div className="controls">
           <label className="field">Лига
-            <select value={league} onChange={(e) => setLeague(e.target.value)}>
+            <select className="wide" value={pickLeague} onChange={(e) => setPickLeague(e.target.value)}>
+              <option value={ALL_LEAGUES}>Все чемпионаты</option>
               {leagues.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}
             </select>
           </label>
@@ -171,20 +189,21 @@ export default function Picks({ league, leagues, setLeague }) {
 
         {rows.length === 0 && !error && !busy && (
           <div className="muted">Нет ставок под эти условия. Расширьте даты, диапазон коэффициентов
-            или снизьте требования к ROI и проходимости. При включённых фильтрах ROI и проходимости
-            строки без исторической выборки отсеиваются — на свежих лигах статистики ещё нет.
+            или снизьте требования к ROI и проходимости. Строки без исторической выборки не
+            показываются вовсе: без сыгранных ставок того же рынка оценивать нечего, а нули
+            в колонках «Проход%» и «ROI» — это не «хорошо», а «нет данных».
             Коэффициенты по умолчанию могут быть синтетическими (реальной линии Marathon нет
             в бесплатном архиве); строки с реальной котировкой помечены «по …» под коэффициентом.</div>
         )}
 
         <div className="scroll">
-          <table>
+          <table className="picks">
             <thead>
               <tr>
-                <th>Дата</th><th>Время</th><th>Матч</th><th>Ставка</th>
+                <th>Начало</th><th>Матч</th><th>Ставка</th>
                 <th className="num">Коэф</th><th className="num">Совпадений</th>
                 <th className="num">Проход%</th><th className="num">ROI</th>
-                <th className="num">Выборка</th><th>Кто дал ставку</th><th>Сезон</th>
+                <th>Кто дал ставку</th>
               </tr>
             </thead>
             <tbody>
@@ -192,10 +211,12 @@ export default function Picks({ league, leagues, setLeague }) {
                 const h = hitOf(r)
                 return (
                   <tr key={r.gameId + r.market + r.side + r.line + (r.teamRef || '')}>
-                    <td>{kickoffDate(r.kickoffAt) || r.playDate}</td>
-                    <td>{kickoffTime(r.kickoffAt)}</td>
-                    <td>{r.home} — {r.away}</td>
-                    <td>{r.label}</td>
+                    <td className="nowrap">
+                      {kickoffDate(r.kickoffAt) || r.playDate}
+                      <div className="small muted">{kickoffTime(r.kickoffAt)}</div>
+                    </td>
+                    <td className="teams">{r.home} — {r.away}</td>
+                    <td className="bet">{r.label}</td>
                     <td className="num">
                       {Number(r.coef).toFixed(2)}
                       {r.oddsLine != null && (
@@ -210,10 +231,15 @@ export default function Picks({ league, leagues, setLeague }) {
                         <div className="small muted">выборка {r.agreeSamples}</div>
                       ) : null}
                     </td>
-                    <td className="num" title={`Источник оценки: ${h.src}`}>{h.hit.toFixed(1)}%</td>
-                    <td className={'num ' + (h.roi >= 0 ? 'pos' : 'neg')}>{h.roi.toFixed(1)}%</td>
-                    <td className="num muted">{r.samples}</td>
-                    <td className="small">
+                    <td className="num" title="Среднее по источникам из «Кто дал ставку»">
+                      {h.hit.toFixed(1)}%
+                    </td>
+                    <td className={'num ' + (h.roi >= 0 ? 'pos' : 'neg')}
+                        title="Среднее по источникам из «Кто дал ставку»">
+                      {h.roi.toFixed(1)}%
+                      <div className="small muted" title="Выборка рынка">{r.samples}</div>
+                    </td>
+                    <td className="small methods">
                       {r.methods.map((m) => {
                         const isStrategy = STRATEGIES.includes(m.method)
                         return (
@@ -233,8 +259,8 @@ export default function Picks({ league, leagues, setLeague }) {
                           </div>
                         )
                       })}
+                      <div className="small muted">сезон {r.season}</div>
                     </td>
-                    <td className="small muted">{r.season}</td>
                   </tr>
                 )
               })}

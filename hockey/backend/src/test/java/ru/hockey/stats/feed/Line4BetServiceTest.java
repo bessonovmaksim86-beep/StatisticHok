@@ -261,6 +261,34 @@ class Line4BetServiceTest {
     }
 
     /**
+     * Финская Liiga: архив пишет «КооКоо» слитно, JYP — городом «Ювяскюля», HPK —
+     * «ХПК», Sport — то «Спорт», то «Ваасан Спорт», Kiekko-Espoo — «К-Эспоо».
+     * Всё это должно сводиться к именам, под которыми клубы лежат в базе.
+     */
+    @Test
+    void matchesFinnishTeamNamesFromArchive() {
+        assertTrue(Line4BetService.sameTeam(Line4BetService.normalize("КооКоо"),
+                Line4BetService.normalize("Коо Коо")));
+        assertTrue(Line4BetService.sameTeam(Line4BetService.normalize("Ювяскюля"),
+                Line4BetService.normalize("ЮП")));
+        assertTrue(Line4BetService.sameTeam(Line4BetService.normalize("ХПК"),
+                Line4BetService.normalize("Хамеенлина")));
+        assertTrue(Line4BetService.sameTeam(Line4BetService.normalize("Спорт"),
+                Line4BetService.normalize("Ваасан Спорт")));
+        assertTrue(Line4BetService.sameTeam(Line4BetService.normalize("К-Эспоо"),
+                Line4BetService.normalize("Киекко-Эспоо")));
+        assertTrue(Line4BetService.sameTeam(Line4BetService.normalize("Эссят"),
+                Line4BetService.normalize("Яссят")));
+        assertTrue(Line4BetService.sameTeam(Line4BetService.normalize("Юкурит"),
+                Line4BetService.normalize("Йукурит")));
+        assertTrue(Line4BetService.sameTeam(Line4BetService.normalize("Глун Кярпят"),
+                Line4BetService.normalize("Кярпят")));
+        // Совпадающие имена не должны ломаться.
+        assertTrue(Line4BetService.sameTeam(Line4BetService.normalize("Таппара"),
+                Line4BetService.normalize("Таппара")));
+    }
+
+    /**
      * Несколько контор на один матч: котировки каждой остаются под своим именем, а в расчёт
      * идёт наименьший коэффициент между ними — та цена, по которой реально выгоднее играть.
      */

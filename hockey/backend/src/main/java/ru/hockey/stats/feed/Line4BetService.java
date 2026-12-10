@@ -138,6 +138,24 @@ public class Line4BetService {
             Map.entry("хк", ""),
             Map.entry("цска", "цска"));
 
+    /**
+     * Финская Liiga: архив подписывает часть клубов иначе, чем дамп старой базы.
+     * «КооКоо» пишется слитно, JYP назван городом («Ювяскюля»), HPK — аббревиатурой
+     * («ХПК»), а Sport встречается и как «Спорт», и как «Ваасан Спорт». Без сведения
+     * к одному виду матчи финской лиги остаются без котировок.
+     *
+     * Ключ и значение — уже нормализованные имена (см. {@link #normalize}).
+     */
+    private static final Map<String, String> TEAM_ALIAS = Map.ofEntries(
+            Map.entry("коокоо", "коо коо"),
+            Map.entry("к эспоо", "киекко эспоо"),
+            Map.entry("хпк", "хамеенлина"),
+            Map.entry("ювяскюля", "юп"),
+            Map.entry("эссят", "яссят"),
+            Map.entry("юкурит", "йукурит"),
+            Map.entry("глун кярпят", "кярпят"),
+            Map.entry("спорт", "ваасан спорт"));
+
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(15))
             .followRedirects(HttpClient.Redirect.NORMAL)
@@ -563,7 +581,8 @@ public class Line4BetService {
             }
             tokens.add(token);
         }
-        return String.join(" ", tokens);
+        String joined = String.join(" ", tokens);
+        return TEAM_ALIAS.getOrDefault(joined, joined);
     }
 
     /**

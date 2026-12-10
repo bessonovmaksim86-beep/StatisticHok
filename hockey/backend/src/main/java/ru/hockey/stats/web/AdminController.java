@@ -10,6 +10,7 @@ import ru.hockey.stats.domain.OddsLine;
 import ru.hockey.stats.feed.Line4BetService;
 import ru.hockey.stats.feed.MarathonLiveFeedService;
 import ru.hockey.stats.feed.NhlFeedService;
+import ru.hockey.stats.feed.ReserveFeedService;
 import ru.hockey.stats.repo.GameRepository;
 import ru.hockey.stats.repo.OddsLineRepository;
 import ru.hockey.stats.service.DirectoryService;
@@ -44,13 +45,15 @@ public class AdminController {
     private final PickService pickService;
     private final Line4BetService line4bet;
     private final MarathonLiveFeedService marathon;
+    private final ReserveFeedService reserve;
 
     public AdminController(ImportService importService, NhlFeedService nhlFeed,
                            RoiCalculator roiCalculator, PredictionService predictionService,
                            GameRepository gameRepo, OddsLineRepository oddsRepo,
                            DirectoryService directory, OldDataImporter oldImporter,
                            SyncService syncService, PickService pickService,
-                           Line4BetService line4bet, MarathonLiveFeedService marathon) {
+                           Line4BetService line4bet, MarathonLiveFeedService marathon,
+                           ReserveFeedService reserve) {
         this.importService = importService;
         this.nhlFeed = nhlFeed;
         this.roiCalculator = roiCalculator;
@@ -63,6 +66,7 @@ public class AdminController {
         this.pickService = pickService;
         this.line4bet = line4bet;
         this.marathon = marathon;
+        this.reserve = reserve;
     }
 
     public record TextRequest(@NotBlank String text, String league, String leagueName, String country) {
@@ -215,13 +219,12 @@ public class AdminController {
     }
 
     /**
-     * Загрузить реальные коэффициенты Marathon с главной страницы линии.
+     * Загрузить реальные коэффициенты Marathon из JSON API линии.
      *
-     * Скачивает https://marathonbet.ru/su/betting/Ice+Hockey/, сопоставляет
-     * матчи в базе по паре команд + дате (МСК→UTC), записывает в odds_line
-     * котировки: MATCH_RESULT, TOTAL, HANDICAP (.5), BOTH_SCORE.
-     * Для сопоставленных матчей дополнительно скачиваются страницы матчей
-     * для полного набора рынков.
+     * Скачивает /eag/event-line/api/v1/sports/by-slug/all-tournaments/prematch,
+     * сопоставляет матчи в базе по паре команд + дате (МСК→UTC), записывает в
+     * odds_line котировки: MATCH_RESULT, TOTAL, HANDICAP (.5), TEAM_TOTAL.
+     * Для сопоставленных матчей дополнительно скачиваются полные рынки событий.
      *
      * После загрузки подбор ставок начнёт показывать реальные коэффициенты
      * (при включённой настройке feed.odds.require-real-picks).
@@ -241,5 +244,30 @@ public class AdminController {
             msg += "\n  ROI пересчитан по реальным коэффициентам Marathon";
         }
         return new MessageDto(msg);
+    }
+
+    /**
+     * Проверить резервные источники будущих матчей: Фонбет, Бетсити и «Лига Ставок».
+     *
+     * Возвращает по строке на каждый настроенный адрес: доступен ли источник и чем
+     * закрыт, если нет (JavaScript, антибот, отсутствие линии). Используется, когда
+     * Marathon не вернул линию, чтобы понять, появился ли у резервов машиночитаемый
+     * доступ, не включая их в код.
+     */
+    @PostMapping("/feed/reserve")
+    public MessageDto feedReserve() {
+        var statuses = reserve.probe();
+        if (statuses.isEmpty()) {
+            return new MessageDto("Резервы не настроены: feed.reserve.*");
+        }
+        StringBuilder sb = new StringBuilder();
+        for (var s : statuses) {
+            if (sb.length() > 0) {
+                sb.append('\n');
+            }
+            sb.append(s.provider()).append(' ').append(s.url()).append(" — ")
+                    .append(s.available() ? "доступен" : "закрыт").append(": ").append(s.detail());
+        }
+        return new MessageDto(sb.toString());
     }
 }

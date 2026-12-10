@@ -16,7 +16,9 @@ Thumbs.db
 # Backup
 _desktop_backup/
 bt/
-Dump20260115/
+
+# Дамп старой базы (КХЛ, ВХЛ, АХЛ, SHL, Liiga, DEL) лежит в репозитории:
+# без него на новой машине не будет истории этих лиг. Импорт — см. hockey/README.md
 
 # OS
 .DS_Store

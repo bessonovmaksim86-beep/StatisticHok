@@ -68,16 +68,39 @@ feed:
     # фиксируется до пересчёта, и статистика считается по реальной линии.
     sync-days: ${LINE4BET_SYNC_DAYS:7}
     sync-odds: ${LINE4BET_SYNC_ODDS:true}
-  # Marathon live-линия: реальные коэффициенты на будущие матчи
-  # (https://marathonbet.ru/su/betting/Ice+Hockey/)
+  # Marathon live-линия: реальные коэффициенты на будущие матчи.
+  # Внутренний JSON API линии (SPA-разметка больше не используется).
   marathon:
     enabled: ${MARATHON_ENABLED:true}
-    base-url: https://marathonbet.ru
-    list-path: /su/betting/Ice+Hockey/
+    base-url: https://www.marathonbet.ru
+    api-path: /eag/event-line/api/v1
+    # Версия клиента, которую проверяет API в заголовке X-PAN-VERSION.
+    pan-version: ${MARATHON_PAN_VERSION:2.8.6}
+    sport-slug: ice-hockey
+    # fullSnapshot=true отдаёт не только топ-лиги, но и ВХЛ, АХЛ, МХЛ, Евротур и т.д.
+    full-snapshot: ${MARATHON_FULL_SNAPSHOT:true}
     bookmaker: Marathon
-    event-details: true     # скачивать страницы матчей (HANDICAP .5, BOTH_SCORE, полный TOTAL)
-    pause-ms: 400
+    event-details: true     # качать полный набор рынков события (TOTAL/HANDICAP/TEAM_TOTAL)
+    # Рынки качаются батчем POST /events: одиночный GET /events/{id} на серии запросов
+    # отвечает 307 без Location или отдаёт страницу антибот-проверки вместо JSON.
+    batch-size: ${MARATHON_BATCH_SIZE:25}
+    retries: ${MARATHON_RETRIES:2}
+    pause-ms: 250
     horizon-days: 21
+    # Резервные источники расписания: если Marathon не вернул событий, пробуем их по
+    # очереди. Пока поддерживается только Marathon; остальные оставлены в конфиге,
+    # чтобы включить их без изменения кода, когда появится рабочий доступ.
+    fallback-providers: ${MARATHON_FALLBACK:fonbet,betcity,ligastavok}
+  # Резервные конторы (Фонбет, Бетсити, Лига Ставок). Публичной машиночитаемой линии
+  # они сейчас не отдают: Фонбет и Бетсити — SPA, «Лига Ставок» — антибот Qrator.
+  # Адреса проверяются эндпоинтом /api/admin/feed/reserve; как только источник
+  # отдаст линию, его можно добавить в цепочку MarathonLiveFeedService.
+  reserve:
+    enabled: ${RESERVE_FEED_ENABLED:true}
+    pause-ms: 300
+    fonbet: ${RESERVE_FONBET_URLS:https://line-lb51.bk6bba-resources.com/ma/line/line.php?lng=ru}
+    betcity: ${RESERVE_BETCITY_URLS:https://betcity.ru/line/hockey}
+    ligastavok: ${RESERVE_LIGASTAVOK_URLS:https://www.ligastavok.ru/line/hockey}
 
 scheduler:
   # Пересчёт статистики по будильнику (cron, часовой пояс сервера)

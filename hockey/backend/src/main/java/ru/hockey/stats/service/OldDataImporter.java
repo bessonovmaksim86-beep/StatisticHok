@@ -138,16 +138,24 @@ public class OldDataImporter {
         if (liga == null) {
             return "OTHER";
         }
-        return switch (liga.trim()) {
+        String code = liga.trim();
+        if (code.isEmpty()) {
+            return "OTHER";
+        }
+        // Финская лига в дампе записана и латиницей («SM-Liiga»), и кириллицей («SM-лига»).
+        // Без проверки кириллический вариант уходил в OTHER, и матчи терялись среди чешских.
+        if (code.toLowerCase().startsWith("sm-")) {
+            return "LIIGA";
+        }
+        return switch (code) {
             case "КХЛ" -> "KHL";
             case "АХЛ" -> "AHL";
             case "ВХЛ" -> "VHL";
             case "SHL" -> "SHL";
-            case "SM-Liiga", "SM-liiga" -> "LIIGA";
             case "ДЕЛ", "DEL" -> "DEL";
             case "ВШЛ", "NLA" -> "NLA";
             case "Казахстан" -> "KAZ";
-            default -> liga.trim().length() <= 4 ? liga.trim().toUpperCase() : "OTHER";
+            default -> code.length() <= 4 ? code.toUpperCase() : "OTHER";
         };
     }
 

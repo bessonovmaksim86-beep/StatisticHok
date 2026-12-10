@@ -258,12 +258,27 @@ public class PickService {
             }
         }
 
-        // Сначала больше совпадений, затем лучший ROI и проходимость: на первых строчках
-        // самое ценное — ставка, в которую попали несколько независимых источников.
-        result.sort(Comparator.comparingInt(PickDto::agree).reversed()
-                .thenComparing(Comparator.comparing((PickDto d) -> d.roi()).reversed())
-                .thenComparing(Comparator.comparingDouble((PickDto d) -> d.hitRate()).reversed()));
+        // Порядок — по времени начала матча: подбор читают как расписание, и строки
+        // должны идти в том же порядке, в каком матчи начнутся. Внутри одного матча
+        // выше ставим ставку с большим числом совпадений и лучшим ROI.
+        result.sort(byKickoff());
         return result.size() > limit ? new ArrayList<>(result.subList(0, limit)) : result;
+    }
+
+    /**
+     * Порядок выдачи подбора: по времени начала матча (без времени — в конце),
+     * внутри матча — больше совпадений, затем лучший ROI и проходимость.
+     *
+     * <p>Вынесен в статический метод, чтобы склейка «всех чемпионатов» в контроллере
+     * сортировала общий список ровно так же, как отдельная лига.
+     */
+    public static Comparator<PickDto> byKickoff() {
+        return Comparator
+                .comparing(PickDto::kickoffAt, Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(PickDto::playDate, Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(Comparator.comparingInt(PickDto::agree).reversed())
+                .thenComparing(Comparator.comparing(PickDto::roi).reversed())
+                .thenComparing(Comparator.comparingDouble(PickDto::hitRate).reversed());
     }
 
     /** Сборка строки выдачи; {@code null}, если ставка не проходит фильтры качества. */
@@ -292,23 +307,17 @@ public class PickService {
         BigDecimal roi = weight == 0 ? BigDecimal.ZERO
                 : BigDecimal.valueOf(roiSum / weight).setScale(4, RoundingMode.HALF_UP);
 
-        // Проходимость при N совпадениях — по истории тех же источников.
+        // Проходимость при N совпадениях — только справочная подпись под числом совпадений.
         StrategyCalculatorService.Agreement a = agreement.get(g.votes.size());
 
-        // Для фильтра используем agree-статистику, если она есть (достаточная выборка совпадений),
-        // иначе — среднюю по методам. Иначе фильтр проверяет одно, а UI показывает другое.
-        // Порог 10 ставок совпадает с фронтендом (Picks.jsx, hitOf).
-        double filterHit = hit;
-        BigDecimal filterRoi = roi;
-        if (a != null && a.bets() >= 10) {
-            filterHit = a.hitRate();
-            filterRoi = BigDecimal.valueOf(a.roi()).setScale(4, RoundingMode.HALF_UP);
+        // В таблице и в фильтре должны быть одни и те же числа: средние по источникам,
+        // которые дали эту ставку (колонка «Кто дал ставку»). Иначе фильтр отсекал по одной
+        // статистике, а пользователь видел другую, и строки «не убирались».
+        // Строку без единой исторической ставки не показываем вовсе: оценивать нечего.
+        if (weight == 0) {
+            return null;
         }
-
-        boolean filtersOn = minRoiPct.signum() > 0 || minHit > 0;
-        if (filtersOn && (weight == 0 || filterRoi.doubleValue() * 100 < minRoiPct.doubleValue()
-                || filterHit < minHit)) {
-            // С фильтрами без истории показывать нечего: «нет данных» — не «хорошо».
+        if (roi.doubleValue() * 100 < minRoiPct.doubleValue() || hit < minHit) {
             return null;
         }
         return new PickDto(g.game.getId(), g.game.getPlayDate(), g.game.getKickoffAt(),

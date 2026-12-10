@@ -9,6 +9,7 @@ import ru.hockey.stats.calc.TotalPredictor;
 import ru.hockey.stats.service.PickService;
 import ru.hockey.stats.domain.CalcRun;
 import ru.hockey.stats.domain.Game;
+import ru.hockey.stats.domain.League;
 import ru.hockey.stats.repo.*;
 import ru.hockey.stats.web.dto.Dtos.*;
 
@@ -142,12 +143,25 @@ public class StatsController {
             @RequestParam(defaultValue = "0") double minHit,
             @RequestParam(defaultValue = "2") int seasons,
             @RequestParam(defaultValue = "300") int limit) {
-        return pickService.pick(league,
-                from == null ? LocalDate.now() : from,
-                to == null ? LocalDate.now().plusDays(14) : to,
-                minCoef, maxCoef, source, minRoiPct, minHit,
-                Math.max(seasons, 0),
-                Math.min(Math.max(limit, 1), 2000));
+        // «Все чемпионаты»: подбор идёт по каждой лиге отдельно (у каждой своя история
+        // и форма команд), а результаты склеиваются и сортируются как одна выдача.
+        List<String> codes;
+        if (league == null || league.isBlank() || "ALL".equalsIgnoreCase(league)) {
+            codes = leagueRepo.findAll().stream().map(League::getCode).toList();
+        } else {
+            codes = List.of(league);
+        }
+        int cap = Math.min(Math.max(limit, 1), 2000);
+        java.util.List<PickService.PickDto> all = new java.util.ArrayList<>();
+        for (String code : codes) {
+            all.addAll(pickService.pick(code,
+                    from == null ? LocalDate.now() : from,
+                    to == null ? LocalDate.now().plusDays(14) : to,
+                    minCoef, maxCoef, source, minRoiPct, minHit,
+                    Math.max(seasons, 0), cap));
+        }
+        all.sort(PickService.byKickoff());
+        return all.size() > cap ? new java.util.ArrayList<>(all.subList(0, cap)) : all;
     }
 
     /** Все источники подбора: семь методов + четыре стратегии. */

@@ -10,6 +10,7 @@ import ru.hockey.stats.calc.TotalPredictor;
 import ru.hockey.stats.feed.Line4BetService;
 import ru.hockey.stats.feed.MarathonLiveFeedService;
 import ru.hockey.stats.feed.NhlFeedService;
+import ru.hockey.stats.feed.ReserveFeedService;
 import ru.hockey.stats.web.dto.Dtos.MessageDto;
 import ru.hockey.stats.web.dto.Dtos.SyncResultDto;
 
@@ -37,6 +38,7 @@ public class SyncService {
     private final RoiCalculator roiCalculator;
     private final Line4BetService line4bet;
     private final MarathonLiveFeedService marathon;
+    private final ReserveFeedService reserve;
 
     /**
      * За сколько последних дней при обновлении подтягивать букмекерскую линию.
@@ -55,12 +57,14 @@ public class SyncService {
     private boolean syncMarathon = true;
 
     public SyncService(NhlFeedService nhlFeed, OldDataImporter oldImporter, RoiCalculator roiCalculator,
-                       Line4BetService line4bet, MarathonLiveFeedService marathon) {
+                       Line4BetService line4bet, MarathonLiveFeedService marathon,
+                       ReserveFeedService reserve) {
         this.nhlFeed = nhlFeed;
         this.oldImporter = oldImporter;
         this.roiCalculator = roiCalculator;
         this.line4bet = line4bet;
         this.marathon = marathon;
+        this.reserve = reserve;
     }
 
     /**
@@ -129,6 +133,11 @@ public class SyncService {
             try {
                 var r = marathon.refresh();
                 steps.add("Marathon live: " + r.describe());
+                // Пустая линия Marathon означает, что источник снова перестроился:
+                // смотрим, отдаёт ли линию хоть один резерв (Фонбет, Бетсити, Лига Ставок).
+                if (r.totalEvents() == 0) {
+                    steps.add("Резервы: " + reserve.describe());
+                }
             } catch (Exception e) {
                 errors.add("Marathon live: " + e.getMessage());
             }

@@ -62,19 +62,32 @@ REM ============================================================
 set "JAR=%~dp0hockey\backend\target\hockey-stats.jar"
 if exist "%JAR%" goto :jar_ok
 
+REM ============================================================
+REM  SHAZ 2b. net jar - sobiraem sami (nuzhen JDK 21 i internet
+REM  dlya pervogo spuska Maven; Node.js ne objazatelen)
+REM ============================================================
 echo.
-echo ERROR: jar not found:
-echo   %JAR%
+echo Jar not found - building the project first, it takes a few minutes...
 echo.
-echo Build the project first (see hockey\README.md):
-echo   cd hockey
-echo   mvnw.cmd -f backend\pom.xml package -DskipTests
+call "%~dp0hockey\build.bat" nopause
+if not exist "%JAR%" goto :build_fail
+echo.
+echo Build finished.
+
+:jar_ok
+echo Jar:       %JAR%
+goto :after_build
+
+:build_fail
+echo.
+echo ERROR: build failed, %JAR% is still missing.
+echo Read the messages above, or build by hand:
+echo   cd hockey ^&^& build.bat
 echo.
 pause
 exit /b 1
 
-:jar_ok
-echo Jar:       %JAR%
+:after_build
 
 REM ============================================================
 REM  SHAZ 3. proverka sluzhby MySQL
