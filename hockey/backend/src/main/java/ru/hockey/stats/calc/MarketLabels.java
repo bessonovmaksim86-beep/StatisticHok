@@ -30,6 +30,9 @@ public final class MarketLabels {
                 case MarketParams.AWAY_WIN -> "победа гостей (П2, осн. время)";
                 default -> "исход " + side;
             };
+            case MarketParams.DOUBLE_CHANCE -> MarketParams.AWAY.equals(side)
+                    ? "гости не проиграют (2X, осн. время)"
+                    : "хозяева не проиграют (1X, осн. время)";
             default -> market + " " + side + " (" + line(line) + ")";
         };
     }
@@ -49,6 +52,9 @@ public final class MarketLabels {
         }
         if (MarketParams.BOTH_SCORE.equals(market)) {
             return MarketParams.OVER.equals(side) ? "да" : "нет";
+        }
+        if (MarketParams.DOUBLE_CHANCE.equals(market)) {
+            return MarketParams.AWAY.equals(side) ? "2X" : "1X";
         }
         return MarketParams.OVER.equals(side) ? "больше" : "меньше";
     }

@@ -46,7 +46,29 @@ public class StrategyCalculatorService {
                                int bets, int wins, int losses,
                                double turnover, double profit, double roi,
                                double profitPerBet, double maxStake, int maxStep,
-                               double drawdown, double neededBank) {
+                               double drawdown, double neededBank,
+                               /** Сколько ставок подряд проигрывалось — та же просадка, что в статистике рынков. */
+                               int maxStreak,
+                               /** Текущая серия непопаданий: сколько ставок подряд не зашло до победы. */
+                               int currentStreak,
+                               /** Просадка на конец истории (peak − итоговый счёт), в единицах ставки. */
+                               double currentDrawdown,
+                               /**
+                                * Средняя длина завершённых полос непопаданий — та же величина,
+                                * что и «ср. просадка» в статистике рынков. Без неё колонка в
+                                * подборе у стратегий показывала бы ноль, что читается как
+                                * «просадок не было».
+                                */
+                               BigDecimal avgStreak,
+                               /** Сумма длин завершённых полос непопаданий и их число. */
+                               int streakSum,
+                               int streakRuns,
+                               /**
+                                * Дата последней сыгранной ставки. По ней, а не по названию сезона,
+                                * выбирается «текущая» серия при склейке: у команд лиги последние
+                                * матчи сезона бывают в разные дни, и сезон как ярлык тут не годится.
+                                */
+                               LocalDate lastDate) {
 
         public double hitRate() {
             return bets == 0 ? 0 : wins * 100.0 / bets;
@@ -202,8 +224,8 @@ public class StrategyCalculatorService {
                     if (outcome != BetEvaluator.Outcome.PUSH) {
                         boolean win = outcome == BetEvaluator.Outcome.WIN;
                         double pnl = win ? stake * (coef.doubleValue() - 1) : -stake;
-                        all.add(stake, pnl, win, pending.step());
-                        (betHome ? home : away).add(stake, pnl, win, pending.step());
+                        all.add(m.date(), stake, pnl, win, pending.step());
+                        (betHome ? home : away).add(m.date(), stake, pnl, win, pending.step());
                         if (win) {
                             pending = null;
                         } else if (martingale) {
@@ -346,7 +368,9 @@ public class StrategyCalculatorService {
         double leagueAvg = leagueAverage(league);
 
         Set<String> wantedSeasons = recentSeasons(h, seasons);
-        List<String> methods = sources.stream().filter(TotalPredictor.METHODS::contains).toList();
+        // Источники — семь методов, их страховочные варианты (Метод1_1, Метод1_2, …)
+        // и обратный расчёт (ОМетод1, …).
+        List<String> methods = sources.stream().filter(Methods.all()::contains).toList();
         List<String> strategies = sources.stream().filter(StrategyCalculator.STRATEGIES::contains).toList();
 
         Map<Integer, int[]> buckets = new TreeMap<>();   // совпадений → {проходов, ставок}
@@ -366,11 +390,11 @@ public class StrategyCalculatorService {
                 }
             }
             for (String method : methods) {
-                TotalPredictor.Prediction p = TotalPredictor.predict(method, calc, probe, leagueAvg);
+                TotalPredictor.Prediction p = TotalPredictor.predict(Methods.base(method), calc, probe, leagueAvg);
                 if (p.isEmpty()) {
                     continue;
                 }
-                for (ScorePicks.Pick pick : ScorePicks.forScore(
+                for (ScorePicks.Pick pick : Methods.picksFor(method,
                         ScorePicks.goals(p.homeTotal()), ScorePicks.goals(p.awayTotal()))) {
                     hits.merge(key(pick.market(), pick.side(), pick.line(), pick.teamRef()), 1, Integer::sum);
                 }
@@ -594,19 +618,32 @@ public class StrategyCalculatorService {
     // ===================== накопитель =====================
 
     /** Накопитель ставок одной стратегии: прибыль, просадка, максимальная ставка. */
-    private static final class Acc {
+    static final class Acc {
         int bets, wins, losses, maxStep;
+        int streak, maxStreak;
+        /** Сумма длин завершённых полос непопаданий и их число — для средней просадки. */
+        int streakSum, streakRuns;
+        /** Дата последней сыгранной ставки: по ней, а не по ярлыку сезона, выбирается текущая серия. */
+        LocalDate lastDate;
         double turnover, profit, peak, drawdown, maxStake, bankNeed;
 
-        void add(double stake, double pnl, boolean win, int step) {
+        void add(LocalDate date, double stake, double pnl, boolean win, int step) {
             bets++;
             turnover += stake;
             profit += pnl;
             if (win) {
                 wins++;
+                // Завершили полосу поражений — её длина идёт в среднее.
+                if (streak > 0) {
+                    streakSum += streak;
+                    streakRuns++;
+                }
+                streak = 0;
             } else {
                 losses++;
+                maxStreak = Math.max(maxStreak, ++streak);
             }
+            lastDate = lastDate == null || date.isAfter(lastDate) ? date : lastDate;
             maxStep = Math.max(maxStep, step);
             maxStake = Math.max(maxStake, stake);
             // Нужный банк: максимум, которого достигала бы «дыра» в счёте.
@@ -617,6 +654,18 @@ public class StrategyCalculatorService {
 
         /** Склейка итогов нескольких сезонов: просадка считается по сквозному счёту. */
         void merge(StrategyStat s) {
+            // Текущая серия — из той строки, чья последняя ставка сыграна позже всех:
+            // серия, закончившаяся в закрытом сезоне, к тому, где стратегия находится
+            // сейчас, отношения не имеет. Сезон как ярлык тут не годится — у разных
+            // команд он закрывается в разные дни.
+            LocalDate d = s.lastDate();
+            if (d != null && (lastDate == null || d.isAfter(lastDate))) {
+                lastDate = d;
+                streak = s.currentStreak();
+            }
+            // Средняя полоса — величина накопительная: в склейку идут обе половины.
+            streakSum += s.streakSum();
+            streakRuns += s.streakRuns();
             double before = profit;
             bets += s.bets();
             wins += s.wins();
@@ -625,6 +674,7 @@ public class StrategyCalculatorService {
             profit = before + s.profit();
             maxStep = Math.max(maxStep, s.maxStep());
             maxStake = Math.max(maxStake, s.maxStake());
+            maxStreak = Math.max(maxStreak, s.maxStreak());
             bankNeed = Math.max(bankNeed, s.neededBank());
             peak = Math.max(peak, before + Math.max(0, s.profit()));
             drawdown = Math.min(drawdown, before + s.drawdown());
@@ -637,12 +687,16 @@ public class StrategyCalculatorService {
         StrategyStat toStat(String strategy, String mode, String season, String side) {
             BigDecimal roi = turnover == 0 ? BigDecimal.ZERO
                     : BigDecimal.valueOf(profit).divide(BigDecimal.valueOf(turnover), 6, RoundingMode.HALF_UP);
+            BigDecimal avg = streakRuns == 0 ? BigDecimal.ZERO
+                    : BigDecimal.valueOf((double) streakSum / streakRuns).setScale(2, RoundingMode.HALF_UP);
             return new StrategyStat(strategy, mode, season, side, bets, wins, losses,
                     Math.round(turnover * 100) / 100.0, Math.round(profit * 100) / 100.0,
                     roi.doubleValue() * 100,
                     bets == 0 ? 0 : Math.round(profit * 1000 / bets) / 1000.0,
                     Math.round(maxStake * 10) / 10.0, maxStep,
-                    Math.round(drawdown * 100) / 100.0, Math.round(maxStake * 2));
+                    Math.round(drawdown * 100) / 100.0, Math.round(maxStake * 2), maxStreak,
+                    streak, Math.round(Math.max(0, peak - profit) * 100) / 100.0,
+                    avg, streakSum, streakRuns, lastDate);
         }
     }
 

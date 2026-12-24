@@ -4,6 +4,20 @@ import { api, kickoffDate, kickoffTime } from '../api.js'
 // Стратегии отличаются от методов прогноза: они играют только форy +1,5 по сериям.
 const STRATEGIES = ['Март', 'Заслон', 'Качели', 'Трендовая']
 
+// Типы ставок для фильтра подбора: ключи совпадают с параметром betType на бэкенде.
+// «Тотал больше/меньше» и «фора хозяев/гостей» уточняют общий тотал/фору конкретным
+// знаком или стороной; пустой выбор = все типы.
+const BET_TYPES = [
+  { key: 'total', label: 'Тотал матча' },
+  { key: 'total_over', label: 'Тотал больше' },
+  { key: 'total_under', label: 'Тотал меньше' },
+  { key: 'team_home', label: 'Тотал хозяев' },
+  { key: 'team_away', label: 'Тотал гостей' },
+  { key: 'handicap', label: 'Фора (гандикап)' },
+  { key: 'handi_home', label: 'Фора хозяев' },
+  { key: 'handi_away', label: 'Фора гостей' }
+]
+
 // Значение селектора «все чемпионаты»: бэкенд подбирает по каждой лиге отдельно.
 const ALL_LEAGUES = 'ALL'
 
@@ -21,6 +35,13 @@ export default function Picks({ league, leagues }) {
   const [minRoi, setMinRoi] = useState('5')
   const [minHit, setMinHit] = useState('50')
   const [seasons, setSeasons] = useState('2')
+  // Пустой выбор = все типы ставок; фильтр по типу ставки (тотал/фора и стороны).
+  const [betTypes, setBetTypes] = useState([])
+  // Сортировка выдачи: kickoff — по времени начала, streak — по просадке (возр.),
+  // coef — по коэффициенту (возр.).
+  const [sortBy, setSortBy] = useState('kickoff')
+  // Только реальные коэффициенты: строки с расчётным коэффициентом скрываются.
+  const [realOnly, setRealOnly] = useState(false)
   const [rows, setRows] = useState([])
   const [agree, setAgree] = useState([])
   const [error, setError] = useState('')
@@ -48,6 +69,7 @@ export default function Picks({ league, leagues }) {
       minCoef, maxCoef: maxCoef || '5.0',
       // Если выбраны все источники — шлём пустой список (бэкенд сам возьмёт все).
       source: allSources ? [] : chosen,
+      betTypes, sort: sortBy, realOnly,
       minRoi, minHit, seasons, limit: 400
     }
     Promise.all([
@@ -69,10 +91,15 @@ export default function Picks({ league, leagues }) {
 
   useEffect(() => { if (sources.length) load() },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pickLeague, from, to, minCoef, maxCoef, minRoi, minHit, seasons, chosen])
+    [pickLeague, from, to, minCoef, maxCoef, minRoi, minHit, seasons, chosen,
+      betTypes, sortBy, realOnly])
 
   const toggle = (m) => {
     setChosen((prev) => prev.includes(m) ? prev.filter((x) => x !== m) : [...prev, m])
+  }
+
+  const toggleBetType = (t) => {
+    setBetTypes((prev) => prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t])
   }
 
   const summary = useMemo(() => {
@@ -109,7 +136,20 @@ export default function Picks({ league, leagues }) {
           Фильтры «ROI от» и «Проход от» проверяют <b>ровно эти колонки</b>, как и «Коэф от/до» —
           колонку коэффициента. Если у букмекера целая линия (тотал 2.0, фора +1.0), коэффициент
           берётся по ней, а проходимость и ROI — по нашей половинной линии (2.5, +1.5); такая строка
-          помечена «по 2.0» под коэффициентом.
+          помечена «по 2.0» под коэффициентом. «Просадка» — сколько ставок подряд по этой ставке
+          не зашло до последней победы: одна ошибка — 1, вторая подряд — 2, победа обнуляет счётчик.
+          «Макс. просадка» — худшая такая серия за всю историю метода, «Ср. просадка» —
+          средняя длина такой полосы (обычная глубина провала, а не её пик). У каждого метода
+          в колонке «Кто дал ставку» свои цифры: где он находится сейчас и насколько глубоко
+          просаживался. В подбор идут только те ставки, что отмечены чекбоксом «в подбор»
+          в статистике рынков метода; если отметок у чемпионата нет, берутся все источники.
+          Матчи, начавшиеся более двух часов назад, в подбор не попадают — ставка на них уже
+          не делается. Если реальной котировки букмекера нет (SM-liiga, SHL, DEL, Чехия),
+          в колонке «Коэф» стоит расчётный коэффициент с пометкой «расчётный», а проходимость,
+          просадка и средняя просадка считаются по настоящим сыгранным матчам.
+          Фильтр «Тип ставки» ограничивает выдачу выбранными рынками (тотал матча, тотал
+          команды, фора — и по сторонам/знаку), «Сортировка» меняет порядок строк, а галочка
+          «только реальные коэффициенты» скрывает строки с расчётным коэффициентом.
         </p>
         <div className="controls">
           <label className="field">Лига
@@ -144,6 +184,18 @@ export default function Picks({ league, leagues }) {
               <option value="0">все</option>
             </select>
           </label>
+          <label className="field">Сортировка
+            <select value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+              <option value="kickoff">по времени начала</option>
+              <option value="streak">по просадке ↑</option>
+              <option value="coef">по коэффициенту ↑</option>
+            </select>
+          </label>
+          <label className="check small"
+                 title="Убрать строки с расчётным коэффициентом: показывать только те, где есть настоящая котировка букмекера">
+            <input type="checkbox" checked={realOnly} onChange={(e) => setRealOnly(e.target.checked)} />
+            только реальные коэффициенты
+          </label>
           <button className="btn green" onClick={load} disabled={busy}>
             {busy ? 'Поиск…' : 'Подобрать'}
           </button>
@@ -166,6 +218,19 @@ export default function Picks({ league, leagues }) {
             <label key={m} className="check small">
               <input type="checkbox" checked={chosen.includes(m)} onChange={() => toggle(m)} />
               {m}
+            </label>
+          ))}
+        </div>
+        <div className="controls" style={{ marginTop: 4, alignItems: 'center' }}>
+          <span className="muted small">Тип ставки:</span>
+          <button className="btn ghost small"
+                  onClick={() => setBetTypes(BET_TYPES.map((t) => t.key))}>все</button>
+          <button className="btn ghost small" onClick={() => setBetTypes([])}>снять</button>
+          {BET_TYPES.map((t) => (
+            <label key={t.key} className="check small">
+              <input type="checkbox" checked={betTypes.includes(t.key)}
+                     onChange={() => toggleBetType(t.key)} />
+              {t.label}
             </label>
           ))}
         </div>
@@ -203,6 +268,9 @@ export default function Picks({ league, leagues }) {
                 <th>Начало</th><th>Матч</th><th>Ставка</th>
                 <th className="num">Коэф</th><th className="num">Совпадений</th>
                 <th className="num">Проход%</th><th className="num">ROI</th>
+                <th className="num">Просадка</th>
+                <th className="num">Макс. просадка</th>
+                <th className="num">Ср. просадка</th>
                 <th>Кто дал ставку</th>
               </tr>
             </thead>
@@ -224,6 +292,12 @@ export default function Picks({ league, leagues }) {
                           по {Number(r.oddsLine).toFixed(1)}
                         </div>
                       )}
+                      {r.synthetic && (
+                        <div className="small muted"
+                             title="Реальной котировки букмекера нет: коэффициент расчётный по линии. Проходимость и просадка при этом настоящие — они считаются по сыгранным матчам">
+                          расчётный
+                        </div>
+                      )}
                     </td>
                     <td className={r.agree > 1 ? 'num pos' : 'num'}>
                       {r.agree}
@@ -239,9 +313,26 @@ export default function Picks({ league, leagues }) {
                       {h.roi.toFixed(1)}%
                       <div className="small muted" title="Выборка рынка">{r.samples}</div>
                     </td>
+                    <td className={'num ' + (Number(r.currentStreak) >= 3 ? 'neg' : 'muted')}
+                        title="Просадка: сколько ставок подряд не зашло по этой ставке до последней победы">
+                      {r.currentStreak || 0}
+                      <div className="small muted">подряд</div>
+                    </td>
+                    <td className={'num ' + (Number(r.maxStreak) >= 5 ? 'neg' : 'muted')}
+                        title="Худшая серия непопаданий за всю историю — насколько глубоко просаживался метод">
+                      {r.maxStreak || 0}
+                    </td>
+                    <td className="num muted"
+                        title="Средняя длина полосы непопаданий: обычная глубина провала, а не её пик">
+                      {Number(r.avgStreak || 0).toFixed(2)}
+                    </td>
                     <td className="small methods">
                       {r.methods.map((m) => {
                         const isStrategy = STRATEGIES.includes(m.method)
+                        // Серия непопаданий метода по его собственной истории: видно, кто из
+                        // давших ставку сейчас «в яме» и насколько глубоко он просаживался.
+                        const cs = Number(m.currentStreak || 0)
+                        const ms = Number(m.maxStreak || 0)
                         return (
                           <div key={m.method} className="muted" title={m.reason}>
                             {m.method}
@@ -251,9 +342,22 @@ export default function Picks({ league, leagues }) {
                                   ? ` ${m.predictedHome}:${m.predictedAway}`
                                   : ''
                             }
-                            {m.samples > 0 && (
+                            {m.samples > 0 ? (
                               <span className="small muted" style={{ marginLeft: 4 }}>
                                 ROI {(Number(m.roi) * 100).toFixed(1)}% · {Number(m.hitRate).toFixed(1)}%
+                              </span>
+                            ) : null}
+                            {m.samples > 0 ? (
+                              <span className={'small ' + (cs >= 3 ? 'neg' : 'muted')}
+                                    style={{ marginLeft: 4 }}
+                                    title="Просадка этого метода: сколько ставок подряд он не заходил до последней победы; макс — худшая такая серия за историю">
+                                просадка {cs} · макс {ms}
+                              </span>
+                            ) : (
+                              // Метод выбран, но по этой ставке у него ещё нет сыгранной истории:
+                              // ноль здесь означал бы «просадки нет», а это неправда.
+                              <span className="small muted" style={{ marginLeft: 4 }}>
+                                нет истории по этой ставке
                               </span>
                             )}
                           </div>

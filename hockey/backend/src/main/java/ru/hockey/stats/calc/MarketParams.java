@@ -16,6 +16,11 @@ public record MarketParams(
     public static final String HANDICAP = "HANDICAP";
     public static final String BOTH_SCORE = "BOTH_SCORE";
     public static final String MATCH_RESULT = "MATCH_RESULT";
+    /**
+     * Двойной шанс — страховка исхода: «1 не проиграет» (1X) или «2 не проиграет» (2X).
+     * Сторона — та команда, которая не должна проигрывать; линия служебная, как у исхода.
+     */
+    public static final String DOUBLE_CHANCE = "DOUBLE_CHANCE";
 
     public static final String OVER = "OVER";
     public static final String UNDER = "UNDER";

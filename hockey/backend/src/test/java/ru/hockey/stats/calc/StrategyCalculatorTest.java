@@ -2,6 +2,7 @@ package ru.hockey.stats.calc;
 
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -71,5 +72,78 @@ class StrategyCalculatorTest {
     void nextStakeGrowsWithLosses() {
         assertTrue(StrategyCalculator.nextStake(3, 1.9) > StrategyCalculator.nextStake(1, 1.9));
         assertTrue(Double.isNaN(StrategyCalculator.nextStake(1, 1.0)), "коэф 1.0 играть нельзя");
+    }
+
+    /**
+     * Серия стратегии склеивается по дате последней ставки, а не по названию сезона.
+     * Раньше «текущей» бралась серия конца сезона, который первым попал при обходе
+     * HashMap команд — то есть у произвольной команды лиги, а не у той, что играла
+     * последней. У двух команд один и тот же сезон закрывается в разные дни.
+     */
+    @Test
+    void mergedStreakFollowsLastBetDateNotSeasonLabel() {
+        StrategyCalculatorService.Acc a = new StrategyCalculatorService.Acc();
+
+        // Команда А: сезон 2025/2026, последняя ставка 14 июня — полоса из 4 непопаданий.
+        a.merge(stat("2025/2026", LocalDate.of(2026, 6, 14), 4, 4));
+        assertEquals(4, a.streak, "серия свежей на момент прогона");
+
+        // Команда Б: тот же подписанный сезон, но ставка сыграна 15 декабря — серия 1.
+        a.merge(stat("2025/2026", LocalDate.of(2026, 12, 15), 1, 6));
+        assertEquals(1, a.streak, "берётся серия той команды, что играла последней");
+
+        // Порядок слияния не должен влиять на результат.
+        StrategyCalculatorService.Acc b = new StrategyCalculatorService.Acc();
+        b.merge(stat("2025/2026", LocalDate.of(2026, 12, 15), 1, 6));
+        b.merge(stat("2025/2026", LocalDate.of(2026, 6, 14), 4, 4));
+        assertEquals(1, b.streak, "порядок слияния не важен");
+        assertEquals(6, b.maxStreak, "худшая серия — максимум по всем командам");
+    }
+
+    private static StrategyCalculatorService.StrategyStat stat(String season, LocalDate lastDate,
+                                                               int currentStreak, int maxStreak) {
+        return new StrategyCalculatorService.StrategyStat("Март", "флэт", season, "",
+                10, 5, 5, 10, 0, 0, 0, 1, 1, 0, 2, maxStreak, currentStreak, 0,
+                java.math.BigDecimal.ZERO, 0, 0, lastDate);
+    }
+
+    /**
+     * Средняя просадка стратегии — средняя длина завершённых полос непопаданий. Без
+     * этой величины колонка «Ср. просадка» в подборе у стратегий показывала бы ноль,
+     * что читается как «просадок не было».
+     */
+    @Test
+    void strategyAvgStreakAveragesCompletedRuns() {
+        StrategyCalculatorService.Acc a = new StrategyCalculatorService.Acc();
+        LocalDate d = LocalDate.of(2026, 12, 1);
+        // Полоса из 3 непопаданий, затем победа закрывает её.
+        a.add(d, 1, -1, false, 0);
+        a.add(d, 1, -1, false, 0);
+        a.add(d, 1, -1, false, 0);
+        a.add(d, 1, 1, true, 0);
+        // Полоса из 5, закрытая победой.
+        for (int i = 0; i < 5; i++) {
+            a.add(d, 1, -1, false, 0);
+        }
+        a.add(d, 1, 1, true, 0);
+
+        assertEquals(0, a.toStat("Март", "флэт", "2026/2027").avgStreak()
+                        .compareTo(new java.math.BigDecimal("4.00")),
+                "средняя полоса: (3 + 5) / 2");
+        assertEquals(5, a.toStat("Март", "флэт", "2026/2027").maxStreak());
+        assertEquals(0, a.toStat("Март", "флэт", "2026/2027").currentStreak(), "победа закрыла полосу");
+    }
+
+    /** Незавершённая полоса в среднее не идёт — как и в статистике рынков. */
+    @Test
+    void strategyUnfinishedRunIsNotCounted() {
+        StrategyCalculatorService.Acc a = new StrategyCalculatorService.Acc();
+        LocalDate d = LocalDate.of(2026, 12, 1);
+        a.add(d, 1, -1, false, 0);
+        a.add(d, 1, -1, false, 0);
+
+        assertEquals(0, a.toStat("Март", "флэт", "2026/2027").avgStreak()
+                .compareTo(java.math.BigDecimal.ZERO), "полоса ещё не закрыта победой");
+        assertEquals(2, a.toStat("Март", "флэт", "2026/2027").currentStreak());
     }
 }

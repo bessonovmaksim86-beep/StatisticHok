@@ -150,6 +150,10 @@ public final class ScorePicks {
                 };
                 yield hit ? BetEvaluator.Outcome.WIN : BetEvaluator.Outcome.LOSE;
             }
+            // Страховка исхода: «1X» — хозяева не проиграли, «2X» — не проиграли гости.
+            // Считается по основным трём периодам, как и сам исход.
+            case MarketParams.DOUBLE_CHANCE -> BetEvaluator.settle(pick.market(), pick.side(),
+                    pick.line(), pick.predicted(), game.homeGoalsReg() - game.awayGoalsReg());
             default -> BetEvaluator.Outcome.PUSH;
         };
     }

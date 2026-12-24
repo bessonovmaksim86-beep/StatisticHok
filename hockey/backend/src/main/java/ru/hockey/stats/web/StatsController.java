@@ -3,10 +3,12 @@ package ru.hockey.stats.web;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
+import ru.hockey.stats.calc.Methods;
 import ru.hockey.stats.calc.MarketParams;
 import ru.hockey.stats.calc.StrategyCalculatorService;
 import ru.hockey.stats.calc.TotalPredictor;
 import ru.hockey.stats.service.PickService;
+import ru.hockey.stats.service.SelectionService;
 import ru.hockey.stats.domain.CalcRun;
 import ru.hockey.stats.domain.Game;
 import ru.hockey.stats.domain.League;
@@ -36,11 +38,13 @@ public class StatsController {
     private final CalcRunRepository calcRunRepo;
     private final PickService pickService;
     private final StrategyCalculatorService strategyService;
+    private final SelectionService selectionService;
 
     public StatsController(GameRepository gameRepo, TeamRepository teamRepo,
                            LeagueRepository leagueRepo, MarketStatRepository marketStatRepo,
                            PredictionRepository predictionRepo, CalcRunRepository calcRunRepo,
-                           PickService pickService, StrategyCalculatorService strategyService) {
+                           PickService pickService, StrategyCalculatorService strategyService,
+                           SelectionService selectionService) {
         this.gameRepo = gameRepo;
         this.teamRepo = teamRepo;
         this.leagueRepo = leagueRepo;
@@ -49,6 +53,7 @@ public class StatsController {
         this.calcRunRepo = calcRunRepo;
         this.pickService = pickService;
         this.strategyService = strategyService;
+        this.selectionService = selectionService;
     }
 
     @GetMapping("/health")
@@ -56,9 +61,10 @@ public class StatsController {
         return new MessageDto("hockey-stats ok");
     }
 
+    /** Семь методов прогноза счёта: базовые, страховочные (Метод1_1) и обратные (ОМетод1). */
     @GetMapping("/methods")
     public List<String> methods() {
-        return TotalPredictor.METHODS;
+        return Methods.all();
     }
 
     @GetMapping("/leagues")
@@ -98,10 +104,13 @@ public class StatsController {
                 .toList();
     }
 
-    /** ROI по всем рынкам последнего расчёта лиги/метода, срез по сезону. */
+    /**
+     * ROI по всем рынкам последнего расчёта лиги/метода, срез по сезону.
+     * Пустой метод — рынки всех методов чемпионата сразу.
+     */
     @GetMapping("/stats/roi")
     public List<MarketStatDto> roi(@RequestParam String league,
-                                   @RequestParam(defaultValue = "Метод1") String method,
+                                   @RequestParam(defaultValue = "") String method,
                                    @RequestParam(defaultValue = "") String season) {
         return marketStatRepo.findLatestFor(league, method, season).stream()
                 .map(MarketStatDto::of).toList();
@@ -110,7 +119,7 @@ public class StatsController {
     /** Сезоны, по которым у лиги/метода есть статистика (новые в начале). */
     @GetMapping("/stats/seasons")
     public List<String> seasons(@RequestParam String league,
-                                @RequestParam(defaultValue = "Метод1") String method) {
+                                @RequestParam(defaultValue = "") String method) {
         return marketStatRepo.findLatestSeasons(league, method);
     }
 
@@ -130,6 +139,11 @@ public class StatsController {
     /**
      * Подбор матчей под диапазон коэффициентов: метод предсказывает счёт, из счёта
      * берутся ставки, наружу отдаются те, чей коэффициент внутри границ.
+     *
+     * @param betType  типы ставок (total, total_over, total_under, team_home, team_away,
+     *                 handicap, handi_home, handi_away); пусто — все типы
+     * @param sort     порядок выдачи: kickoff (умолчание), streak, coef
+     * @param realOnly true — только реальные котировки, строки с расчётным коэффициентом скрыть
      */
     @GetMapping("/picks")
     public List<PickService.PickDto> picks(
@@ -139,10 +153,13 @@ public class StatsController {
             @RequestParam(defaultValue = "1.5") java.math.BigDecimal minCoef,
             @RequestParam(defaultValue = "3.0") java.math.BigDecimal maxCoef,
             @RequestParam(required = false) List<String> source,
+            @RequestParam(required = false) List<String> betType,
             @RequestParam(defaultValue = "0") java.math.BigDecimal minRoiPct,
             @RequestParam(defaultValue = "0") double minHit,
             @RequestParam(defaultValue = "2") int seasons,
-            @RequestParam(defaultValue = "300") int limit) {
+            @RequestParam(defaultValue = "300") int limit,
+            @RequestParam(defaultValue = "kickoff") String sort,
+            @RequestParam(defaultValue = "false") boolean realOnly) {
         // «Все чемпионаты»: подбор идёт по каждой лиге отдельно (у каждой своя история
         // и форма команд), а результаты склеиваются и сортируются как одна выдача.
         List<String> codes;
@@ -157,10 +174,10 @@ public class StatsController {
             all.addAll(pickService.pick(code,
                     from == null ? LocalDate.now() : from,
                     to == null ? LocalDate.now().plusDays(14) : to,
-                    minCoef, maxCoef, source, minRoiPct, minHit,
-                    Math.max(seasons, 0), cap));
+                    minCoef, maxCoef, source, betType, minRoiPct, minHit,
+                    Math.max(seasons, 0), cap, sort, realOnly));
         }
-        all.sort(PickService.byKickoff());
+        all.sort(PickService.bySort(sort));
         return all.size() > cap ? new java.util.ArrayList<>(all.subList(0, cap)) : all;
     }
 
@@ -244,7 +261,16 @@ public class StatsController {
                                           @RequestParam(defaultValue = "2") int seasons) {
         java.math.BigDecimal lineValue = new java.math.BigDecimal(line);
         List<MarketStatDto> all = new java.util.ArrayList<>();
-        for (String method : TotalPredictor.METHODS) {
+        // В сравнение идут только отмеченные «в подбор» строки рынков: метод попадает на
+        // диаграмму, если его строка этого рынка отмечена чекбоксом. Отметок у чемпионата
+        // нет вовсе — сравниваются все методы (иначе диаграмма была бы пуста до отметок).
+        SelectionService.Selection selection = selectionService.selection(league);
+        // Сравниваем и базовые методы, и их страховочные варианты (сдвиг линии на
+        // одну-две шайбы), и обратный расчёт (противоположная сторона той же линии).
+        for (String method : Methods.all()) {
+            if (!selection.allows(method, market, side, lineValue, teamRef)) {
+                continue;
+            }
             marketStatRepo.findLatestFor(league, method, season).stream()
                     .filter(s -> market.equals(s.getMarket()) && side.equals(s.getSide())
                             && lineValue.compareTo(s.getLine()) == 0
@@ -266,7 +292,11 @@ public class StatsController {
                         "итого", s.wins(), s.losses(), 0,
                         java.math.BigDecimal.valueOf(s.roi()).movePointLeft(2)
                                 .setScale(4, java.math.RoundingMode.HALF_UP),
-                        Math.round(s.hitRate() * 100) / 100.0, s.bets()));
+                        Math.round(s.hitRate() * 100) / 100.0, s.bets(),
+                        s.currentStreak(), s.maxStreak(),
+                        s.avgStreak(),
+                        // Стратегия играется только по реальным котировкам.
+                        s.bets()));
             }
         }
         return all;

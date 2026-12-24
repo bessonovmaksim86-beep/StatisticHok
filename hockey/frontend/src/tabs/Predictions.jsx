@@ -65,6 +65,8 @@ export default function Predictions({ league }) {
           <span className="muted small">
             Пороги отбора: выборка ≥ 20 матчей, выход ≥ 55%, ROI &gt; 0. Ставка берётся
             из предсказанного методам счёта, проходимость — на выборке того же сезона.
+            В прогнозы идут только ставки, отмеченные чекбоксом «в подбор» в статистике
+            рынков метода; «Просадка» — сколько матчей подряд метод проигрывал на этой ставке.
           </span>
         </div>
 
@@ -83,6 +85,7 @@ export default function Predictions({ league }) {
                 <tr>
                   <th>Время</th><th>Матч</th><th>Метод</th><th>Ставка</th>
                   <th className="num">ROI</th><th className="num">Выход</th><th className="num">Выборка</th>
+                  <th className="num">Просадка</th>
                 </tr>
               </thead>
               <tbody>
@@ -95,6 +98,10 @@ export default function Predictions({ league }) {
                     <td className={'num ' + (r.roi >= 0 ? 'pos' : 'neg')}>{(r.roi * 100).toFixed(1)}%</td>
                     <td className="num">{r.hitRate}%</td>
                     <td className="num muted">{r.samples}</td>
+                    <td className={'num ' + (r.maxStreak >= 5 ? 'neg' : 'muted')}
+                        title="Сколько матчей подряд этот метод проигрывал на этой ставке">
+                      {r.maxStreak || 0}
+                    </td>
                   </tr>
                 ))}
               </tbody>

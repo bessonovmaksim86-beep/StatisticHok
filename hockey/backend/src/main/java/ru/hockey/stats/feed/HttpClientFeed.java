@@ -29,6 +29,10 @@ public class HttpClientFeed {
     @Value("${feed.nhl.base-url:https://api-web.nhle.com/v1}")
     private String nhlBase;
 
+    /** Публичный API ESPN: матчи НБА без ключа доступа. */
+    @Value("${feed.nba.base-url:https://site.api.espn.com/apis/site/v2/sports/basketball/nba}")
+    private String nbaBase;
+
     public JsonNode getJson(String url) {
         try {
             HttpRequest request = HttpRequest.newBuilder(URI.create(url))
@@ -59,6 +63,20 @@ public class HttpClientFeed {
 
     public String nhlLanding(long gameId) {
         return nhlUrl("/gamecenter/" + gameId + "/landing");
+    }
+
+    public String nbaUrl(String path) {
+        return nbaBase + path;
+    }
+
+    /** Матчи НБА за день: /scoreboard?dates=yyyyMMdd. Диапазон дат API не поддерживает. */
+    public String nbaScoreboard(LocalDate date) {
+        return nbaUrl("/scoreboard?dates=" + date.format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE));
+    }
+
+    /** Детали матча НБА: там лежат реальные линии DraftKings (спред, тотал, деньги). */
+    public String nbaSummary(String eventId) {
+        return nbaUrl("/summary?event=" + eventId);
     }
 
     public static class FeedException extends RuntimeException {

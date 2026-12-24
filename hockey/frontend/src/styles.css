@@ -34,6 +34,16 @@ header.top .badge {
   border: 1px solid var(--border); border-radius: 20px; padding: 3px 11px;
 }
 
+/* Переключатель вида спорта: два «таба» перед заголовком раздела. */
+.sport-switch { display: flex; gap: 4px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 3px; }
+.sport-switch button {
+  background: transparent; color: var(--muted); border: none; cursor: pointer;
+  padding: 6px 12px; border-radius: 7px; font-size: 13px; font-family: inherit;
+  transition: .15s;
+}
+.sport-switch button:hover { color: var(--text); }
+.sport-switch button.active { background: var(--accent); color: #fff; }
+
 nav.tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 20px; }
 nav.tabs button {
   background: var(--panel); color: var(--muted); border: 1px solid var(--border);

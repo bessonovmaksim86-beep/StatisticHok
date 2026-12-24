@@ -50,14 +50,27 @@ public final class Dtos {
         }
     }
 
+    /**
+     * Строка статистики рынка. {@code currentStreak} — сколько ставок подряд не зашло
+     * на конец истории (это и есть просадка в подборе), {@code maxStreak} — худшая такая
+     * серия за всю историю метода, {@code avgStreak} — средняя длина серии.
+     *
+     * <p>{@code priced} — сколько ставок имели реальную котировку. Если это 0, ROI
+     * считать не по чему, а проходимость по заходам при этом настоящая.
+     */
     public record MarketStatDto(String method, String market, String side, BigDecimal line,
                                 String teamRef, String season, int wins, int losses, int pushes,
-                                BigDecimal roi, double hitRate, int samples) {
+                                BigDecimal roi, double hitRate, int samples,
+                                int currentStreak, int maxStreak, BigDecimal avgStreak,
+                                int priced) {
 
         public static MarketStatDto of(MarketStat s) {
             return new MarketStatDto(s.getMethod(), s.getMarket(), s.getSide(), s.getLine(),
                     s.getTeamRef(), s.getSeason(), s.getWins(), s.getLosses(), s.getPushes(),
-                    s.getRoi(), Math.round(s.hitRate() * 100) / 100.0, s.samples());
+                    s.getRoi(), Math.round(s.hitRate() * 100) / 100.0, s.samples(),
+                    s.getCurrentStreak(), s.getMaxStreak(),
+                    s.getAvgStreak() == null ? BigDecimal.ZERO : s.getAvgStreak(),
+                    s.getPriced());
         }
     }
 
@@ -71,7 +84,7 @@ public final class Dtos {
     public record PredictionDto(Long id, Long gameId, LocalDate playDate, LocalDateTime kickoffAt,
                                 String league, String home, String away, String method,
                                 String market, String side, BigDecimal line, String note,
-                                BigDecimal roi, BigDecimal hitRate, int samples) {
+                                BigDecimal roi, BigDecimal hitRate, int samples, int maxStreak) {
 
         public static PredictionDto of(Prediction p) {
             Game g = p.getGame();
@@ -79,7 +92,7 @@ public final class Dtos {
                     g.getLeague().getCode(),
                     g.getHomeTeam().getName(), g.getAwayTeam().getName(), p.getMethod(),
                     p.getMarket(), p.getSide(), p.getLine(), p.getNote(),
-                    p.getRoi(), p.getHitRate(), p.getSamples());
+                    p.getRoi(), p.getHitRate(), p.getSamples(), p.getMaxStreak());
         }
     }
 

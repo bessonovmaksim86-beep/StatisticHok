@@ -51,6 +51,10 @@ public class Prediction {
     @Column(nullable = false)
     private int samples;
 
+    /** Максимальная серия проигранных подряд матчей по этому рынку метода — та же просадка, что в статистике. */
+    @Column(name = "max_streak", nullable = false)
+    private int maxStreak = 0;
+
     @Column(length = 300)
     private String note;
 

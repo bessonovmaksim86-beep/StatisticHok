@@ -53,6 +53,52 @@ public class MarketStat {
     @Column(nullable = false)
     private int pushes;
 
+    /**
+     * Сколько ставок рынка имели реальную котировку в odds_line. Проходимость
+     * (wins/losses) считается по всем сыгранным матчам, а ROI — только по этим ставкам:
+     * у лиг без линии иначе не было бы никакой статистики вовсе.
+     */
+    @Column(nullable = false)
+    private int priced;
+
+    /**
+     * Максимальная серия проигранных подряд матчей по этой ставке на истории
+     * (в пределах сезона). Возврат линии серию ни прерывает, ни продолжает.
+     */
+    @Column(name = "max_streak", nullable = false)
+    private int maxStreak;
+
+    /**
+     * Текущая серия непопаданий: сколько ставок подряд по этому рынку не зашло на конец
+     * истории. Это и есть «просадка» в подборе: 1 после первой ошибки, 2 после второй
+     * подряд и так до победы, которая счётчик обнуляет.
+     */
+    @Column(name = "current_streak", nullable = false)
+    private int currentStreak;
+
+    /**
+     * Средняя просадка: средняя длина завершённой серии непопаданий, то есть сумма
+     * длин всех полос подряд идущих поражений, делённая на их число. {@link #maxStreak}
+     * показывает пик, а эта величина — обычную глубину полосы неудач.
+     */
+    @Column(name = "avg_streak", nullable = false, precision = 6, scale = 2)
+    private BigDecimal avgStreak = BigDecimal.ZERO;
+
+    /**
+     * Просадка на конец истории: насколько счёт (в единицах flat-ставки) ниже своего
+     * максимума сейчас. 0 — ставка на пике или выше него.
+     */
+    @Column(name = "current_drawdown", nullable = false, precision = 8, scale = 3)
+    private BigDecimal currentDrawdown = BigDecimal.ZERO;
+
+    /**
+     * Худшая просадка за историю — максимум падения счёта от достигнутого пика.
+     * В отличие от {@link #maxStreak} учитывает коэффициенты: серия из десяти поражений
+     * по 2.5 тяжелее серии из десяти поражений по 1.2.
+     */
+    @Column(name = "max_drawdown", nullable = false, precision = 8, scale = 3)
+    private BigDecimal maxDrawdown = BigDecimal.ZERO;
+
     @Column(nullable = false, precision = 8, scale = 4)
     private BigDecimal roi = BigDecimal.ZERO;
 

@@ -144,14 +144,20 @@ public class MarathonLiveFeedService {
             Map.entry("liiga", "LIIGA"),
             Map.entry("finland", "LIIGA"),
             Map.entry("shl", "SHL"),
-            Map.entry("sweden", "SHL"));
+            Map.entry("sweden", "SHL"),
+            // Чешская экстралига: история уже лежит в базе (перенесена из OTHER миграцией
+            // V15), поэтому матчи из линии можно заводить и играть по ним подбор.
+            Map.entry("czech-republic", "CZE"),
+            Map.entry("czech", "CZE"),
+            Map.entry("extraliga", "CZE"),
+            Map.entry("czech-extraliga", "CZE"));
 
     /**
      * Лиги, в которых Marathon разрешено заводить новые матчи. NHL сюда не входит:
      * его расписание приходит из NHL API, и созданная из линии копия стала бы дублем
      * того же матча с отдельным набором котировок.
      */
-    private static final Set<String> CREATE_IN = Set.of("KHL", "VHL", "AHL", "DEL", "LIIGA", "SHL");
+    private static final Set<String> CREATE_IN = Set.of("KHL", "VHL", "AHL", "DEL", "LIIGA", "SHL", "CZE");
 
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(15))

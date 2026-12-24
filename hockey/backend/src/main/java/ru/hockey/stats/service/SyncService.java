@@ -7,8 +7,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.hockey.stats.calc.RoiCalculator;
 import ru.hockey.stats.calc.TotalPredictor;
+import ru.hockey.stats.feed.BetCityLiveFeedService;
 import ru.hockey.stats.feed.Line4BetService;
+import ru.hockey.stats.feed.MarathonBasketballFeedService;
 import ru.hockey.stats.feed.MarathonLiveFeedService;
+import ru.hockey.stats.feed.NbaFeedService;
 import ru.hockey.stats.feed.NhlFeedService;
 import ru.hockey.stats.feed.ReserveFeedService;
 import ru.hockey.stats.web.dto.Dtos.MessageDto;
@@ -31,13 +34,19 @@ import java.util.stream.Collectors;
 public class SyncService {
 
     private static final Logger log = LoggerFactory.getLogger(SyncService.class);
-    private static final List<String> ALL_LEAGUES = List.of("NHL", "KHL", "AHL", "VHL", "SHL", "LIIGA", "DEL", "NLA", "KAZ");
+    private static final List<String> ALL_LEAGUES = List.of("NHL", "KHL", "AHL", "VHL", "SHL", "LIIGA", "DEL", "CZE", "NLA", "KAZ");
+
+    /** Лиги НБА: считаются своим калькулятором стратегий, ROI по ним идёт отдельно. */
+    private static final List<String> NBA_LEAGUES = List.of("NBA");
 
     private final NhlFeedService nhlFeed;
+    private final NbaFeedService nbaFeed;
     private final OldDataImporter oldImporter;
     private final RoiCalculator roiCalculator;
     private final Line4BetService line4bet;
     private final MarathonLiveFeedService marathon;
+    private final BetCityLiveFeedService betCity;
+    private final MarathonBasketballFeedService basketball;
     private final ReserveFeedService reserve;
 
     /**
@@ -56,14 +65,26 @@ public class SyncService {
     @Value("${feed.marathon.enabled:true}")
     private boolean syncMarathon = true;
 
-    public SyncService(NhlFeedService nhlFeed, OldDataImporter oldImporter, RoiCalculator roiCalculator,
-                       Line4BetService line4bet, MarathonLiveFeedService marathon,
-                       ReserveFeedService reserve) {
+    /** false — обновление не трогает BetCity live-линию. */
+    @Value("${feed.betcity.enabled:true}")
+    private boolean syncBetCity = true;
+
+    /** false — обновление не трогает баскетбольную линию Marathon. */
+    @Value("${feed.marathon-basketball.enabled:true}")
+    private boolean syncBasketball = true;
+
+    public SyncService(NhlFeedService nhlFeed, NbaFeedService nbaFeed, OldDataImporter oldImporter,
+                       RoiCalculator roiCalculator, Line4BetService line4bet,
+                       MarathonLiveFeedService marathon, BetCityLiveFeedService betCity,
+                       MarathonBasketballFeedService basketball, ReserveFeedService reserve) {
         this.nhlFeed = nhlFeed;
+        this.nbaFeed = nbaFeed;
         this.oldImporter = oldImporter;
         this.roiCalculator = roiCalculator;
         this.line4bet = line4bet;
         this.marathon = marathon;
+        this.betCity = betCity;
+        this.basketball = basketball;
         this.reserve = reserve;
     }
 
@@ -140,6 +161,30 @@ public class SyncService {
                 }
             } catch (Exception e) {
                 errors.add("Marathon live: " + e.getMessage());
+            }
+        }
+
+        // 3.55 BetCity live-линия: прямой JSON API (ad.betcity.ru) — исход, двойной
+        //      шанс, фора и тотал на будущие матчи. Идёт после Marathon, чтобы
+        //      котировки легли на уже заведённые матчи (матчи создаёт Marathon).
+        if (syncBetCity) {
+            try {
+                var r = betCity.refresh();
+                steps.add("BetCity live: " + r.describe());
+            } catch (Exception e) {
+                errors.add("BetCity live: " + e.getMessage());
+            }
+        }
+
+        // 3.6 Баскетбол: матчи и линии Marathon (Бундеслига, ACB, Евролига и др.).
+        // ESPN этих лиг не отдаёт, а архив line4bet хранит только котировки без расписания,
+        // поэтому расписание и результаты берутся прямо из линии.
+        if (syncBasketball) {
+            try {
+                var r = basketball.sync();
+                steps.add("Баскетбол Marathon: " + r.message());
+            } catch (Exception e) {
+                errors.add("Баскетбол Marathon: " + e.getMessage());
             }
         }
 

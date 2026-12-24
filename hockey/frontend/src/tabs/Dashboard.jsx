@@ -9,7 +9,8 @@ const MARKETS = [
   { value: 'TEAM_TOTAL', label: 'Тотал команды' },
   { value: 'HANDICAP', label: 'Фора (гандикап)' },
   { value: 'BOTH_SCORE', label: 'Обе забьют' },
-  { value: 'MATCH_RESULT', label: 'Исход матча' }
+  { value: 'MATCH_RESULT', label: 'Исход матча' },
+  { value: 'DOUBLE_CHANCE', label: 'Команда не проиграет' }
 ]
 const SIDES_BY_MARKET = {
   TOTAL: [{ value: 'OVER', label: 'Больше' }, { value: 'UNDER', label: 'Меньше' }],
@@ -18,6 +19,9 @@ const SIDES_BY_MARKET = {
   BOTH_SCORE: [{ value: 'OVER', label: 'Да' }, { value: 'UNDER', label: 'Нет' }],
   MATCH_RESULT: [
     { value: 'HOME_WIN', label: 'П1' }, { value: 'DRAW', label: 'Х' }, { value: 'AWAY_WIN', label: 'П2' }
+  ],
+  DOUBLE_CHANCE: [
+    { value: 'HOME', label: '1X' }, { value: 'AWAY', label: '2X' }
   ]
 }
 const LINES_BY_MARKET = {
@@ -25,7 +29,8 @@ const LINES_BY_MARKET = {
   TEAM_TOTAL: ['1.50', '2.50', '3.50', '4.50'],
   HANDICAP: ['-1.50', '-0.50', '0.50', '1.50'],
   BOTH_SCORE: ['0.50'],
-  MATCH_RESULT: ['0.50']
+  MATCH_RESULT: ['0.50'],
+  DOUBLE_CHANCE: ['0.50']
 }
 
 /** Гистограмма фактических тоталов матчей: наглядно видно, где «сидит» линия 5.5. */

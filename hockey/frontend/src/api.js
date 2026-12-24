@@ -95,6 +95,12 @@ export const api = {
     if (params.minHit) q.set('minHit', params.minHit)
     if (params.seasons) q.set('seasons', params.seasons)
     if (params.limit) q.set('limit', params.limit)
+    // betType — типы ставок; пустой список означает «все типы» на бэкенде.
+    if (Array.isArray(params.betTypes)) {
+      params.betTypes.forEach((t) => q.append('betType', t))
+    }
+    if (params.sort) q.set('sort', params.sort)
+    if (params.realOnly) q.set('realOnly', 'true')
     return request('/picks?' + q.toString())
   },
   predictions: (league, params = {}) => {
@@ -132,6 +138,25 @@ export const api = {
   },
   sources: () => request('/sources'),
 
+  // ==================== отметки «в подбор» ====================
+  // Ключ ставки: метод + рынок + сторона + линия + команда. Совпадение по нормализованной
+  // строке, иначе линия 5.5 из статистики не сравнялась бы с 5.50 из ответа.
+  selectionKey: (it) => [it.method, it.market, it.side,
+    Number(it.line).toFixed(2), it.teamRef || ''].join('|'),
+  selection: (league) =>
+    request('/selection?league=' + encodeURIComponent(league)),
+  toggleSelection: (item, selected) =>
+    request('/selection', {
+      method: 'POST',
+      body: JSON.stringify({
+        league: item.league, method: item.method, market: item.market,
+        side: item.side, line: Number(item.line), teamRef: item.teamRef || null,
+        selected
+      })
+    }),
+  clearSelection: (league) =>
+    request('/selection?league=' + encodeURIComponent(league), { method: 'DELETE' }),
+
   // Одна кнопка «Обновить»: NHL API + старая БД + пересчёт ROI по всем лигам.
   sync: (opts = {}) => {
     const q = new URLSearchParams()
@@ -159,5 +184,41 @@ export const api = {
     request('/admin/forecast?league=' + encodeURIComponent(league), { method: 'POST' }),
   createLeague: (code, name, country) =>
     request(`/admin/leagues?code=${encodeURIComponent(code)}&name=${encodeURIComponent(name)}&country=${encodeURIComponent(country || '')}`,
-      { method: 'POST' })
+      { method: 'POST' }),
+
+  // ==================== Баскетбол ====================
+  // league — код баскетбольной лиги (NBA, BBL, ACB, EUROLEAGUE…). Без него бэкенд
+  // считает НБА, чтобы старые вызовы не сломались.
+  nbaStrategies: () => request('/nba/strategies'),
+  nbaStats: (seasons, league) =>
+    request('/nba/stats?seasons=' + encodeURIComponent(seasons)
+      + (league ? '&league=' + encodeURIComponent(league) : '')),
+  nbaStatsBySeason: (seasons, league) =>
+    request('/nba/stats/by-season?seasons=' + encodeURIComponent(seasons)
+      + (league ? '&league=' + encodeURIComponent(league) : '')),
+  nbaSeasons: (league) =>
+    request('/nba/seasons' + (league ? '?league=' + encodeURIComponent(league) : '')),
+  nbaSignals: (params = {}) => {
+    const q = new URLSearchParams()
+    if (params.league) q.set('league', params.league)
+    if (params.from) q.set('from', params.from)
+    if (params.to) q.set('to', params.to)
+    if (params.limit) q.set('limit', params.limit)
+    return request('/nba/signals?' + q.toString())
+  },
+  /** Баскетбольные лиги Marathon (Бундеслига, ACB, Евролига, …) — для выпадающего списка. */
+  nbaBasketballLeagues: () => request('/nba/basketball/leagues'),
+  /** Загрузка линий и расписания баскетбольных лиг Marathon. */
+  nbaBasketballSync: () => request('/nba/basketball/sync', { method: 'POST' }),
+  // Матчи: seasonYear — год старта сезона (2026 → 2026/2027), to — конец периода загрузки.
+  nbaSync: (opts = {}) => {
+    const q = new URLSearchParams()
+    if (opts.seasonYear) q.set('seasonYear', opts.seasonYear)
+    if (opts.date) q.set('date', opts.date)
+    if (opts.to) q.set('to', opts.to)
+    if (opts.recalc === false) q.set('recalc', 'false')
+    return request('/nba/sync?' + q.toString(), { method: 'POST' })
+  },
+  nbaOdds: (from, to) =>
+    request(`/nba/odds?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { method: 'POST' })
 }

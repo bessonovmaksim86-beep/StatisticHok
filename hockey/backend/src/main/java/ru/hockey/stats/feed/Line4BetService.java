@@ -60,10 +60,17 @@ public class Line4BetService {
     /** Букмекеры архива по умолчанию: вместе они дают куда больше событий, чем поодиночке. */
     public static final List<String> DEFAULT_BOOKMAKERS = List.of("BetCity", "Marathon", "Fonbet");
 
+    /** Виды спорта архива: параметр {@code sport_p}. Ответ устроен одинаково. */
+    public static final String SPORT_HOCKEY = "hockey";
+    public static final String SPORT_BASKETBALL = "basketball";
+
     /** Порядок колонок таблицы движения линии; индекс — позиция <td> в строке скана. */
     private static final int C_SCAN = 0;
     private static final int C_P1 = 1;
     private static final int C_P2 = 2;
+    /** Двойной шанс «1 не проиграет» (1Х) и «2 не проиграет» (2Х) — страховка исхода. */
+    private static final int C_1X = 3;
+    private static final int C_2X = 4;
     private static final int C_X = 5;
     private static final int C_TOTAL_LINE = 7;
     private static final int C_TOTAL_OVER = 8;
@@ -110,8 +117,19 @@ public class Line4BetService {
         LEAGUE_MAP.put("Liiga", "LIIGA");
         LEAGUE_MAP.put("SM-liiga", "LIIGA");
         LEAGUE_MAP.put("NLA", "NLA");
+        // Чешская экстралига: архив подписывает её «Чехия. Экстралига» и «Чехия. Tipsport».
+        // Матчи этой лиги в базе есть (перенесены из OTHER в CZE), но котировки до сих пор
+        // на них не находились — в карте не было ни одного чешского ключа.
+        LEAGUE_MAP.put("Чехия", "CZE");
+        LEAGUE_MAP.put("Extraliga", "CZE");
+        LEAGUE_MAP.put("Экстралига", "CZE");
         LEAGUE_MAP.put("Pro Hokei", "KAZ");
         LEAGUE_MAP.put("Казахстан. Чемпионат", "KAZ");
+        // Баскетбол: архив подписывает НБА двумя способами — «Баскетбол : NBA. Регулярный
+        // чемпионат» (BetCity) и «Баскетбол. NBA» (Marathon). Оба contain "NBA", поэтому
+        // одна запись покрывает обе конторы. Остальные баскетбольные лиги архива (NCAA,
+        // Еврокубок, азиатские и латиноамериканские чемпионаты) в расчёт не берутся.
+        LEAGUE_MAP.put("NBA", "NBA");
     }
 
     /**
@@ -154,7 +172,22 @@ public class Line4BetService {
             Map.entry("эссят", "яссят"),
             Map.entry("юкурит", "йукурит"),
             Map.entry("глун кярпят", "кярпят"),
-            Map.entry("спорт", "ваасан спорт"));
+            Map.entry("спорт", "ваасан спорт"),
+            // Баскетбол: ESPN называет клубы по-английски («Boston Celtics»), архив —
+            // по-русски и с переводом («Бостон Селтикс»). Сопоставление по подстроке
+            // («бостон» ⊂ «бостон селтикс») уже срабатывает само, поэтому здесь только
+            // те клубы, где русское имя расходится с прямым переводом.
+            Map.entry("лякерс", "лос анджелес лякерс"),
+            Map.entry("нетс", "бруклин нетс"),
+            Map.entry("нокс", "нью йорк нокс"),
+            Map.entry("сперс", "сан антонио спёрс"),
+            Map.entry("уорриорс", "голден стейт уорриорс"),
+            Map.entry("туус", "миннесота туусолвс"),
+            Map.entry("боллс", "чикаго буллс"),
+            Map.entry("никс", "нью йорк никс"),
+            Map.entry("хит", "майами хит"),
+            Map.entry("маверикс", "даллас маверикс"),
+            Map.entry("рапторс", "торонто рапторс"));
 
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(15))
@@ -232,6 +265,19 @@ public class Line4BetService {
      * поэтому список прямо влияет на время загрузки.
      */
     public ImportResult importRange(LocalDate from, LocalDate to, List<String> bookmakers) {
+        return importRange(from, to, bookmakers, SPORT_HOCKEY);
+    }
+
+    /**
+     * То же для баскетбола: эндпоинт тот же, ответ устроен так же, но набор лиг другой.
+     * Разбор полностью общий — {@link #parse} выбирает события по названию лиги, а
+     * {@link #leagueCode} сопоставляет его с кодом в нашей базе.
+     */
+    public ImportResult importBasketball(LocalDate from, LocalDate to, List<String> bookmakers) {
+        return importRange(from, to, bookmakers, SPORT_BASKETBALL);
+    }
+
+    public ImportResult importRange(LocalDate from, LocalDate to, List<String> bookmakers, String sport) {
         int days = 0, events = 0, matched = 0, lines = 0;
         List<String> skipped = new ArrayList<>();
         Map<String, Integer> byBookmaker = new LinkedHashMap<>();
@@ -244,7 +290,7 @@ public class Line4BetService {
             for (String bk : bookmakers) {
                 String html;
                 try {
-                    html = fetchDay(day, bk);
+                    html = fetchDay(day, bk, sport);
                 } catch (Exception e) {
                     skipped.add(day + " " + bk + ": " + e.getMessage());
                     continue;
@@ -266,8 +312,8 @@ public class Line4BetService {
             }
         }
 
-        log.info("line4bet {}: дат {}, событий {}, матчей найдено {}, котировок {}, по конторам {}",
-                from + "…" + to, days, events, matched, lines, byBookmaker);
+        log.info("line4bet {} {}: дат {}, событий {}, матчей найдено {}, котировок {}, по конторам {}",
+                sport, from + "…" + to, days, events, matched, lines, byBookmaker);
         return new ImportResult(days, events, matched, lines, skipped, byBookmaker);
     }
 
@@ -408,6 +454,10 @@ public class Line4BetService {
         add(ml, "MATCH_RESULT", "HOME_WIN", zero, num(c, C_P1), null);
         add(ml, "MATCH_RESULT", "DRAW", zero, num(c, C_X), null);
         add(ml, "MATCH_RESULT", "AWAY_WIN", zero, num(c, C_P2), null);
+
+        // Двойной шанс — страховка исхода: «хозяева не проиграют» (1Х) и «гости не проиграют» (2Х).
+        add(ml, "DOUBLE_CHANCE", OddsLine.HOME, zero, num(c, C_1X), null);
+        add(ml, "DOUBLE_CHANCE", OddsLine.AWAY, zero, num(c, C_2X), null);
     }
 
     /** Добавляет ставку, только если коэффициент действительно котировался. */
@@ -433,8 +483,11 @@ public class Line4BetService {
             if (mapped != null && !leagueMatches(mapped, code)) {
                 continue;
             }
-            String gh = normalize(g.getHomeTeam().getName());
-            String ga = normalize(g.getAwayTeam().getName());
+            // Имена из базы приводятся к русскому виду: фид НБА хранит их по-английски
+            // («Boston Celtics»), а архив подписывает матчи по-русски («Бостон Селтикс»).
+            // Для хоккейных клубов карта ничего не находит и строка проходит как есть.
+            String gh = NbaTeamNames.ru(normalize(g.getHomeTeam().getName()));
+            String ga = NbaTeamNames.ru(normalize(g.getAwayTeam().getName()));
             if (sameTeam(gh, ml.home) && sameTeam(ga, ml.away)) {
                 return g;
             }
@@ -482,8 +535,17 @@ public class Line4BetService {
 
     /** POST в тот же эндпоинт, что дёргает браузер пользователя архива. */
     private String fetchDay(LocalDate day, String bookmaker) {
+        return fetchDay(day, bookmaker, SPORT_HOCKEY);
+    }
+
+    /**
+     * Тот же эндпоинт, но другой вид спорта: {@code sport_p} принимает «hockey» и
+     * «basketball». Ответ по баскетболу устроен так же — те же 22 колонки скана, — поэтому
+     * разбор общий, а различается только запрос и набор лиг.
+     */
+    private String fetchDay(LocalDate day, String bookmaker, String sport) {
         String body = "data_p=" + String.format(Locale.ROOT, "%02d-%02d-%d", day.getDayOfMonth(), day.getMonthValue(), day.getYear())
-                + "&sport_p=hockey&buk_p=" + URLEncoder.encode(bookmaker, StandardCharsets.UTF_8);
+                + "&sport_p=" + sport + "&buk_p=" + URLEncoder.encode(bookmaker, StandardCharsets.UTF_8);
         HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl + "/wp-content/themes/twentyseventeen/action_sport.php"))
                 .header("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
                 .header("X-Requested-With", "XMLHttpRequest")
@@ -506,8 +568,6 @@ public class Line4BetService {
             throw new HttpClientFeed.FeedException("Не удалось получить архив за " + day + ": " + e.getMessage(), e);
         }
     }
-
-    /** Наш код лиги по названию в архиве; null — лигу не используем. */
     public static String leagueCode(String leagueName) {
         if (leagueName == null || leagueName.isBlank()) {
             return null;

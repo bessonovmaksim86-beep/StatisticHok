@@ -56,6 +56,14 @@ public final class BetEvaluator {
             // на ничью выигрывала бы при отсутствии ничьей), поэтому исход читается напрямую.
             case MarketParams.MATCH_RESULT -> actual > 0.5 ? Outcome.WIN : Outcome.LOSE;
 
+            // Двойной шанс — страховка исхода: «1X» проходит, если хозяева не проиграли,
+            // «2X» — если не проиграли гости. actual здесь — фактическая разница шайб
+            // «хозяева минус гости» по основным трём периодам, поэтому ничья устраивает обе стороны.
+            case MarketParams.DOUBLE_CHANCE -> {
+                boolean home = MarketParams.HOME.equals(side);
+                yield (home ? actual >= 0 : actual <= 0) ? Outcome.WIN : Outcome.LOSE;
+            }
+
             default -> Outcome.PUSH;
         };
     }

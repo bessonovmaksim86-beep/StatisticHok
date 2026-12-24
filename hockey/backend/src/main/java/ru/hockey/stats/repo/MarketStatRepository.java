@@ -17,16 +17,21 @@ public interface MarketStatRepository extends JpaRepository<MarketStat, Long> {
      * Один прогон содержит срезы сразу по нескольким сезонам (поле season), поэтому
      * фильтр по сезону обязателен: без него в выдаче были бы дубли одних и тех же
      * рынков из разных сезонов.
+     *
+     * Пустой {@code method} означает «все методы»: тогда берутся последние прогоны
+     * каждого метода лиги (max(id) в разрезе метода), и в выдаче идут рынки всех
+     * источников сразу — их фильтрует уже интерфейс.
      */
     @Query("""
             select s from MarketStat s
-            where s.calcRun.id = (
-                select r.id from CalcRun r
-                where r.leagueCode = :league and r.method = :method and r.status = 'DONE'
-                order by r.id desc limit 1
+            where s.calcRun.id in (
+                select max(r.id) from CalcRun r
+                where r.leagueCode = :league and r.status = 'DONE'
+                  and (:method = '' or r.method = :method)
+                group by r.method
             )
               and (:season = '' or s.season = :season)
-            order by s.roi desc
+            order by s.method asc, s.roi desc
             """)
     List<MarketStat> findLatestFor(String league, String method, String season);
 
@@ -35,13 +40,17 @@ public interface MarketStatRepository extends JpaRepository<MarketStat, Long> {
         return findLatestFor(league, method, "");
     }
 
-    /** Сезоны, по которым есть статистика в последнем расчёте лиги/метода (новые в начале). */
+    /**
+     * Сезоны, по которым есть статистика в последнем расчёте лиги/метода (новые в начале).
+     * Пустой метод — сезоны по всем методам лиги.
+     */
     @Query("""
             select distinct s.season from MarketStat s
-            where s.calcRun.id = (
-                select r.id from CalcRun r
-                where r.leagueCode = :league and r.method = :method and r.status = 'DONE'
-                order by r.id desc limit 1
+            where s.calcRun.id in (
+                select max(r.id) from CalcRun r
+                where r.leagueCode = :league and r.status = 'DONE'
+                  and (:method = '' or r.method = :method)
+                group by r.method
             )
               and s.season <> ''
             order by s.season desc

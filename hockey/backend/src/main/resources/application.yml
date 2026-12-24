@@ -1,5 +1,5 @@
 server:
-  port: 8080
+  port: 8082
   address: 0.0.0.0
   compression:
     enabled: true
@@ -91,6 +91,25 @@ feed:
     # очереди. Пока поддерживается только Marathon; остальные оставлены в конфиге,
     # чтобы включить их без изменения кода, когда появится рабочий доступ.
     fallback-providers: ${MARATHON_FALLBACK:fonbet,betcity,ligastavok}
+  # BetCity live-линия: реальные коэффициенты на будущие матчи.
+  # Прямой JSON API (ad.betcity.ru): вся прематч-линия хоккея одним запросом,
+  # без ключа и антибота. Рынки: исход, двойной шанс, фора, тотал.
+  betcity:
+    enabled: ${BETCITY_ENABLED:true}
+    base-url: ${BETCITY_BASE_URL:https://ad.betcity.ru}
+    events-path: /d/off/events
+    bookmaker: BetCity
+  # Баскетбол в Marathon: Бундеслига, ACB, Евролига, Еврокубок, ВТБ, NBL, NCAA и др.
+  # ESPN эти лиги не отдаёт, а архив line4bet хранит только котировки без расписания —
+  # поэтому матчи заводятся прямо из линии Marathon, а счёт добирается из live-линии.
+  marathon-basketball:
+    enabled: ${MARATHON_BASKETBALL_ENABLED:true}
+    base-url: https://www.marathonbet.ru
+    api-path: /eag/event-line/api/v1
+    pan-version: ${MARATHON_PAN_VERSION:2.8.6}
+    bookmaker: Marathon
+    batch-size: ${MARATHON_BATCH_SIZE:25}
+    pause-ms: 250
   # Резервные конторы (Фонбет, Бетсити, Лига Ставок). Публичной машиночитаемой линии
   # они сейчас не отдают: Фонбет и Бетсити — SPA, «Лига Ставок» — антибот Qrator.
   # Адреса проверяются эндпоинтом /api/admin/feed/reserve; как только источник

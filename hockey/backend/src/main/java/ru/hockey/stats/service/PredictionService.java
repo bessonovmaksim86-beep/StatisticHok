@@ -19,6 +19,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -44,16 +45,19 @@ public class PredictionService {
     private final MarketStatRepository marketStatRepo;
     private final PredictionRepository predictionRepo;
     private final CalcRunRepository calcRunRepo;
+    private final SelectionService selectionService;
 
     public PredictionService(RoiCalculator roiCalculator, GameRepository gameRepo,
                              MarketStatRepository marketStatRepo,
                              PredictionRepository predictionRepo,
-                             CalcRunRepository calcRunRepo) {
+                             CalcRunRepository calcRunRepo,
+                             SelectionService selectionService) {
         this.roiCalculator = roiCalculator;
         this.gameRepo = gameRepo;
         this.marketStatRepo = marketStatRepo;
         this.predictionRepo = predictionRepo;
         this.calcRunRepo = calcRunRepo;
+        this.selectionService = selectionService;
     }
 
     public record ForecastResult(List<Long> calcRunIds, int upcoming, int predictions, List<String> errors) {
@@ -79,10 +83,21 @@ public class PredictionService {
 
         predictionRepo.deleteForGames(upcoming.stream().map(Game::getId).toList());
 
+        // Отметки «в подбор» из статистики рынков: если чемпионат отмечен хоть частично,
+        // в прогнозы идут только отмеченные ставки. Пустой список отметок — годятся все.
+        SelectionService.Selection selection = selectionService.selection(leagueCode);
+
+        // Статистика рынков и свежий сезон одинаковы для всех матчей лиги: запрашиваем
+        // их по разу на метод. Иначе прогноз NHL (760 матчей × 28 методов) упирается
+        // в десятки тысяч одинаковых запросов и занимает часы.
+        Map<String, String> seasonByMethod = new HashMap<>();
+        Map<String, List<MarketStat>> statsByMethod = new HashMap<>();
+
         List<Prediction> all = new ArrayList<>();
         for (Game game : upcoming) {
             for (String method : runsByMethod.keySet()) {
-                all.addAll(buildFor(game, leagueCode, method, runsByMethod.get(method)));
+                all.addAll(buildFor(game, leagueCode, method, runsByMethod.get(method), selection,
+                        seasonByMethod, statsByMethod));
             }
         }
         predictionRepo.saveAll(all);
@@ -94,13 +109,29 @@ public class PredictionService {
         return runs.stream().map(CalcRun::getId).toList();
     }
 
-    private List<Prediction> buildFor(Game game, String leagueCode, String method, CalcRun run) {
+    private List<Prediction> buildFor(Game game, String leagueCode, String method, CalcRun run,
+                                      SelectionService.Selection selection,
+                                      Map<String, String> seasonByMethod,
+                                      Map<String, List<MarketStat>> statsByMethod) {
         List<Prediction> result = new ArrayList<>();
         // Прогноз строится на самом свежем сезоне: закономерность прошлого сезона уже
         // учтена в динамике, а ставки делаются на матчи текущего.
-        String season = marketStatRepo.findLatestSeasons(leagueCode, method).stream()
-                .findFirst().orElse("");
-        for (MarketStat stat : marketStatRepo.findLatestFor(leagueCode, method, season)) {
+        String season = seasonByMethod.get(method);
+        if (season == null) {
+            season = marketStatRepo.findLatestSeasons(leagueCode, method).stream()
+                    .findFirst().orElse("");
+            seasonByMethod.put(method, season);
+        }
+        List<MarketStat> stats = statsByMethod.get(method);
+        if (stats == null) {
+            stats = marketStatRepo.findLatestFor(leagueCode, method, season);
+            statsByMethod.put(method, stats);
+        }
+        for (MarketStat stat : stats) {
+            if (!selection.allows(method, stat.getMarket(), stat.getSide(),
+                    stat.getLine(), stat.getTeamRef())) {
+                continue;
+            }
             if (stat.samples() < MIN_SAMPLES) {
                 continue;
             }
@@ -117,6 +148,7 @@ public class PredictionService {
             pred.setHitRate(BigDecimal.valueOf(stat.hitRate()).setScale(2, RoundingMode.HALF_UP));
             pred.setRoi(stat.getRoi());
             pred.setSamples(stat.samples());
+            pred.setMaxStreak(stat.getMaxStreak());
             pred.setNote(describe(stat));
             result.add(pred);
         }

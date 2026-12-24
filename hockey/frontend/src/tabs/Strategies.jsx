@@ -7,8 +7,9 @@ const MARKET_LABEL = {
   HANDICAP: 'Фора',
   TOTAL: 'Тотал',
   TEAM_TOTAL: 'Тотал команды',
-  BOTH_SCORE: 'Обе забьют',
-  MATCH_RESULT: 'Исход'
+  BOTH_SCORE: 'обе забьют',
+  MATCH_RESULT: 'Исход',
+  DOUBLE_CHANCE: 'не проиграет'
 }
 
 const SIDE_LABEL = {

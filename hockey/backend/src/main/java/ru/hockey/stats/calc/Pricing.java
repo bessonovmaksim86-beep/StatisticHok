@@ -104,6 +104,7 @@ public final class Pricing {
             case MarketParams.HANDICAP -> SyntheticOdds.forHandicap(pick.line());
             case MarketParams.BOTH_SCORE -> SyntheticOdds.forBothScore(MarketParams.OVER.equals(pick.side()));
             case MarketParams.MATCH_RESULT -> SyntheticOdds.forMatchResult(pick.side());
+            case MarketParams.DOUBLE_CHANCE -> SyntheticOdds.forDoubleChance(pick.side());
             default -> FALLBACK;
         };
     }

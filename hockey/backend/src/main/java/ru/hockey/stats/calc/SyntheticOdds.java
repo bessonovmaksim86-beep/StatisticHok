@@ -54,6 +54,13 @@ public final class SyntheticOdds {
     private static final BigDecimal DRAW = new BigDecimal("4.200");
     private static final BigDecimal AWAY_WIN = new BigDecimal("2.050");
 
+    /**
+     * Двойной шанс (страховка исхода): «1X» и «2X» стоят заметно дешевле чистого исхода —
+     * в хоккее это примерно 1.35–1.45.
+     */
+    private static final BigDecimal DOUBLE_CHANCE_HOME = new BigDecimal("1.400");
+    private static final BigDecimal DOUBLE_CHANCE_AWAY = new BigDecimal("1.450");
+
     private SyntheticOdds() {
     }
 
@@ -80,5 +87,10 @@ public final class SyntheticOdds {
             case MarketParams.AWAY_WIN -> AWAY_WIN;
             default -> new BigDecimal("1.900");
         };
+    }
+
+    /** Двойной шанс: сторона — команда, которая не должна проиграть. */
+    public static BigDecimal forDoubleChance(String side) {
+        return MarketParams.AWAY.equals(side) ? DOUBLE_CHANCE_AWAY : DOUBLE_CHANCE_HOME;
     }
 }

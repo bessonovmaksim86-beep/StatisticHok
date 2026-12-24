@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.*;
 import ru.hockey.stats.calc.RoiCalculator;
 import ru.hockey.stats.domain.CalcRun;
 import ru.hockey.stats.domain.OddsLine;
+import ru.hockey.stats.feed.BetCityLiveFeedService;
 import ru.hockey.stats.feed.Line4BetService;
 import ru.hockey.stats.feed.MarathonLiveFeedService;
 import ru.hockey.stats.feed.NhlFeedService;
@@ -45,6 +46,7 @@ public class AdminController {
     private final PickService pickService;
     private final Line4BetService line4bet;
     private final MarathonLiveFeedService marathon;
+    private final BetCityLiveFeedService betCity;
     private final ReserveFeedService reserve;
 
     public AdminController(ImportService importService, NhlFeedService nhlFeed,
@@ -53,7 +55,7 @@ public class AdminController {
                            DirectoryService directory, OldDataImporter oldImporter,
                            SyncService syncService, PickService pickService,
                            Line4BetService line4bet, MarathonLiveFeedService marathon,
-                           ReserveFeedService reserve) {
+                           BetCityLiveFeedService betCity, ReserveFeedService reserve) {
         this.importService = importService;
         this.nhlFeed = nhlFeed;
         this.roiCalculator = roiCalculator;
@@ -66,6 +68,7 @@ public class AdminController {
         this.pickService = pickService;
         this.line4bet = line4bet;
         this.marathon = marathon;
+        this.betCity = betCity;
         this.reserve = reserve;
     }
 
@@ -155,7 +158,7 @@ public class AdminController {
                 + ", пропущено " + r.skipped() + ", ошибок " + r.errors();
         if (recalc) {
             // Пересчитаем по всем имеющимся лигам.
-            for (String code : List.of("NHL", "KHL", "AHL", "VHL", "SHL", "LIIGA", "DEL", "NLA", "KAZ")) {
+            for (String code : List.of("NHL", "KHL", "AHL", "VHL", "SHL", "LIIGA", "DEL", "CZE", "NLA", "KAZ")) {
                 try {
                     roiCalculator.recalculate(code);
                 } catch (Exception e) {
@@ -206,7 +209,7 @@ public class AdminController {
         var r = line4bet.importRange(from, to, bks);
         String msg = "архив line4bet (" + String.join("+", bks) + "): " + r.describe();
         if (recalc && r.lines() > 0) {
-            for (String code : List.of("NHL", "KHL", "AHL", "VHL", "SHL", "LIIGA", "DEL", "NLA", "KAZ")) {
+            for (String code : List.of("NHL", "KHL", "AHL", "VHL", "SHL", "LIIGA", "DEL", "CZE", "NLA", "KAZ")) {
                 try {
                     roiCalculator.recalculate(code);
                 } catch (Exception e) {
@@ -234,7 +237,7 @@ public class AdminController {
         var r = marathon.refresh();
         String msg = "Marathon live: " + r.describe();
         if (recalc && r.totalLines() > 0) {
-            for (String code : List.of("NHL", "KHL", "AHL", "VHL", "SHL", "LIIGA", "DEL", "NLA", "KAZ")) {
+            for (String code : List.of("NHL", "KHL", "AHL", "VHL", "SHL", "LIIGA", "DEL", "CZE", "NLA", "KAZ")) {
                 try {
                     roiCalculator.recalculate(code);
                 } catch (Exception e) {
@@ -242,6 +245,31 @@ public class AdminController {
                 }
             }
             msg += "\n  ROI пересчитан по реальным коэффициентам Marathon";
+        }
+        return new MessageDto(msg);
+    }
+
+    /**
+     * Загрузить реальные коэффициенты BetCity из JSON API линии (ad.betcity.ru).
+     *
+     * Один запрос отдаёт всю прематч-линию хоккея (~220 матчей): исход, двойной
+     * шанс, фору и тотал. Сопоставление с матчами базы — по паре команд и времени
+     * начала. Индивидуальные тоталы и «обе забьют» в линии BetCity отсутствуют —
+     * они по-прежнему берутся из архива line4bet.
+     */
+    @PostMapping("/feed/betcity")
+    public MessageDto feedBetCity(@RequestParam(defaultValue = "true") boolean recalc) {
+        var r = betCity.refresh();
+        String msg = "BetCity live: " + r.describe();
+        if (recalc && r.totalLines() > 0) {
+            for (String code : List.of("NHL", "KHL", "AHL", "VHL", "SHL", "LIIGA", "DEL", "CZE", "NLA", "KAZ")) {
+                try {
+                    roiCalculator.recalculate(code);
+                } catch (Exception e) {
+                    msg += "\n  " + code + ": " + e.getMessage();
+                }
+            }
+            msg += "\n  ROI пересчитан по реальным коэффициентам BetCity";
         }
         return new MessageDto(msg);
     }
