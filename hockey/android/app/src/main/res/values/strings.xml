@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Хоккейная статистика</string>
+
+    <!-- Канал уведомлений о просадке. Остальные подписи заданы в Compose-коде:
+         они формируются из данных и не переводятся как статичные строки. -->
+    <string name="channel_alerts_name">Просадка</string>
+    <string name="channel_alerts_desc">Уведомления о достижении максимальной просадки по методу</string>
+</resources>

@@ -1,0 +1,30 @@
+float goal_a_home_c1 = (float) (statics_command.get(m.c1()).agh() - statics_command.get(m.c2()).agemo());
+                float goal_a_ex_c2 = (float) (statics_command.get(m.c2()).age() - statics_command.get(m.c1()).aghmo());
+
+
+
+
+                float a = (float) ((statics_command.get(m.c1()).agh()+
+                                        (statics_command.get(m.c1()).min_gh() + statics_command.get(m.c1()).max_gh())/2)/2);
+                float b = (float) ((statics_command.get(m.c1()).age()+
+                                        (statics_command.get(m.c1()).min_ge() + statics_command.get(m.c1()).max_ge())/2)/2);
+                float c = (float) ((statics_command.get(m.c1()).aghmo()+
+                                        (statics_command.get(m.c1()).min_ghmo() + statics_command.get(m.c1()).max_ghmo())/2)/2);
+                float d = (float) ((statics_command.get(m.c1()).agemo()+
+                                        (statics_command.get(m.c1()).min_gemo() + statics_command.get(m.c1()).max_gemo())/2)/2);
+
+                float a1 = (float) ((statics_command.get(m.c2()).agh()+
+                                        (statics_command.get(m.c2()).min_gh() + statics_command.get(m.c2()).max_gh())/2)/2);
+                float b1 = (float) ((statics_command.get(m.c2()).age()+
+                                        (statics_command.get(m.c2()).min_ge() + statics_command.get(m.c2()).max_ge())/2)/2);
+                float c1 = (float) ((statics_command.get(m.c2()).aghmo()+
+                                        (statics_command.get(m.c2()).min_ghmo() + statics_command.get(m.c2()).max_ghmo())/2)/2);
+                float d1 = (float) ((statics_command.get(m.c2()).agemo()+
+                                        (statics_command.get(m.c2()).min_gemo() + statics_command.get(m.c2()).max_gemo())/2)/2);
+                float fg = 0;float fg1 = 0;
+                float ff = 0;float ff1 = 0;
+                if(a-d1 > 0){fg=a1;}else {fg = statics_command.get(m.c1()).min_gh() - a + d1;}
+                if(a+b-c1-d1>0){fg1=(a+b)/2;}else {fg1 = (statics_command.get(m.c1()).min_gh() + statics_command.get(m.c1()).min_ge())/2 -a-b+c1+d1;}
+                if(b1-c > 0){ff=b1;}else {ff = statics_command.get(m.c2()).min_ge() - b1+c;}
+                if(a1+b1-c-d>0){ff1=(a1+b1)/2;}else {ff1 = (statics_command.get(m.c2()).min_gh() + statics_command.get(m.c2()).min_ge())/2-a1-b1+c+d;}
+                res_c1 = a1111;res_c2 = a2222;

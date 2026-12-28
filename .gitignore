@@ -1,25 +1,40 @@
-# Hockey Statistics project
-
-# Maven / Java
-hockey/backend/target/
-hockey/frontend/node_modules/
-*.class
-
-# Windows
-Thumbs.db
+# Временные файлы и артефакты сборки
+.tmp/
+*.tmp.json
 *.log
+screen*.png
+ui*.xml
+
+# Android
+hockey/android/.gradle/
+hockey/android/app/build/
+hockey/android/build/
+hockey/android/local.properties
+*.apk
+!hockey/hockey-stats-debug.apk
+
+# Backend
+hockey/backend/target/
+hockey/backend/*.log
+
+# Frontend
+hockey/frontend/node_modules/
+hockey/frontend/dist/
+hockey/frontend/.vite/
 
 # IDE
 .idea/
 *.iml
-
-# Backup
-_desktop_backup/
-bt/
-
-# Дамп старой базы (КХЛ, ВХЛ, АХЛ, SHL, Liiga, DEL) лежит в репозитории:
-# без него на новой машине не будет истории этих лиг. Импорт — см. hockey/README.md
+.vscode/
+*.swp
+*.swo
+*~
 
 # OS
 .DS_Store
-*.swp
+Thumbs.db
+desktop.ini
+
+# Git
+*.orig
+*.rej

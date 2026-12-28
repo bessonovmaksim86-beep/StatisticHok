@@ -1,0 +1,107 @@
+if (df.t1() - total  == 2) {k2++;
+                } else if (df.t1() - total == 3) {k3++;
+                } else if (df.t1() - total == 4) {k4++;
+                } else if (df.t1() - total == 1) {k1++;
+                }
+                if (df.t1() - total > sch1) {
+                    a++;
+                    if (df.t1() - total  == 2) { a112++;
+                        roi_c1_dfb = roi_c1_dfb + roi_for_tm_2;
+                    } else if (df.t1() - total== 3) {a113++;
+                        roi_c1_dfb = roi_c1_dfb + roi_for_tm_3;
+                    } else if (df.t1() - total== 4) {a114++;
+                        roi_c1_dfb = roi_c1_dfb + roi_for_tm_4;
+                    } else if (df.t1() - total== 1) {a111++;
+                        roi_c1_dfb = roi_c1_dfb + roi_for_tm_1;
+                    }
+                } else if (df.t1() - total < sch1){
+                    a1++;
+                    if (df.t1()  == 2) { a122++;
+                        roi_c1_dfm = roi_c1_dfm + roi_for_tb_2;
+                    } else if (df.t1() == 3) {a123++;
+                        roi_c1_dfm = roi_c1_dfm + roi_for_tb_3;
+                    } else if (df.t1() == 4) {a124++;
+                        roi_c1_dfm = roi_c1_dfm + roi_for_tb_4;
+                    } else if (df.t1() == 1) {a121++;
+                        roi_c1_dfm = roi_c1_dfm + roi_for_tb_1;
+                    }
+                }
+                 else if (df.t1() - total == sch1){
+                    if (df.t1() - total  == 2) { a132++;
+                        roi_c1_dfm = roi_c1_dfm + roi_for_tb_2;
+                    } else if (df.t1() - total == 3) {a133++;
+                        roi_c1_dfm = roi_c1_dfm + roi_for_tb_3;
+                    } else if (df.t1() - total == 4) {a134++;
+                        roi_c1_dfm = roi_c1_dfm + roi_for_tb_4;
+                    } else if (df.t1() - total == 1) {a131++;
+                        roi_c1_dfm = roi_c1_dfm + roi_for_tb_1;
+                    }}}
+                if (df.t2() != 0 ) {
+                    if (df.t2() - total  == 2) {kk2++;
+                    } else if (df.t2() - total == 3) {kk3++;
+                    } else if (df.t2() - total == 4) {kk4++;
+                    } else if (df.t2() - total == 1) {kk1++;
+                    }
+                    if (df.t2() - total > sch2) {
+                        b++;
+                        if (df.t2() - total  == 2) { a212++;
+                            roi_c2_dfb = roi_c2_dfb + roi_for_tm_2;
+                        } else if (df.t2() - total== 3) {a213++;
+                            roi_c2_dfb = roi_c2_dfb + roi_for_tm_3;
+                        } else if (df.t2() - total== 4) {a214++;
+                            roi_c2_dfb = roi_c2_dfb + roi_for_tm_4;
+                        } else if (df.t2() - total== 1) {a211++;
+                            roi_c2_dfb = roi_c2_dfb + roi_for_tm_1;
+                        }
+                    } else if (df.t2() - total < sch2){
+                        b1++;
+                        if (df.t2()  == 2) { a222++;
+                            roi_c2_dfm = roi_c2_dfm + roi_for_tb_2;
+                        } else if (df.t2() == 3) {a223++;
+                            roi_c2_dfm = roi_c2_dfm + roi_for_tb_3;
+                        } else if (df.t2() == 4) {a224++;
+                            roi_c2_dfm = roi_c2_dfm + roi_for_tb_4;
+                        } else if (df.t2() == 1) {a221++;
+                            roi_c2_dfm = roi_c2_dfm + roi_for_tb_1;
+                        }
+                    }
+                    else if (df.t2() - total == sch2){
+                        if (df.t2() - total  == 2) { a232++;
+                            roi_c2_dfm = roi_c2_dfm + roi_for_tb_2;
+                        } else if (df.t2() - total == 3) {a233++;
+                            roi_c2_dfm = roi_c2_dfm + roi_for_tb_3;
+                        } else if (df.t2() - total == 4) {a234++;
+                            roi_c2_dfm = roi_c2_dfm + roi_for_tb_4;
+                        } else if (df.t2() - total == 1) {a231++;
+                            roi_c2_dfm = roi_c2_dfm + roi_for_tb_1;
+                        }}}
+if(df.t1() != 0 && df.t2() != 0){
+    if(df.t1() > df.t2()){
+        dd1++;
+        if(sch1 >= sch2){
+ddd1++;
+        }
+
+    }
+    if(df.t2() > df.t1()){
+        dd2++;
+        if(sch2 >= sch1){
+            ddd2++;
+        }
+
+    }
+}
+
+1003,2004,3001,4009,5003,6004,4001,8009,9003,10004,11001,12009
+0,5,10,15,20,25,0,5,10,15,20,25
+63545
+ public int processingInputLines(String payments, String discounts) {
+       String[] str1 = payments.split(",");
+        String[] str2 = discounts.split(",");
+        int summ = 0;
+        for(int i = 0;i < str1.length;i++){
+                 int a = 1 -Integer.parseInt(str2[i])/100;
+            summ = summ + Integer.parseInt(str1[i])*a;}
+
+            return summ;
+   }

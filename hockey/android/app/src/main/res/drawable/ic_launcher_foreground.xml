@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Передний план адаптивной иконки: шайба и клюшка. Векторная графика масштабируется
+     без потери качества и не требует растровых копий под каждую плотность экрана. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Шайба -->
+    <path
+        android:fillColor="#E8EDF2"
+        android:pathData="M38,54m-14,0a14,14 0,1 1,28 0a14,14 0,1 1,-28 0" />
+
+    <!-- Клюшка -->
+    <path
+        android:fillColor="#F2C14E"
+        android:pathData="M52,44 L84,32 L86,37 L55,49 Z" />
+    <path
+        android:fillColor="#F2C14E"
+        android:pathData="M84,32 L88,30 L90,35 L86,37 Z" />
+</vector>

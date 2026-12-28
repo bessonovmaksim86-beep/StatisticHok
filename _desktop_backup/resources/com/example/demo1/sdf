@@ -1,0 +1,258 @@
+ float res_c1 = 0.0f;float res_c2 = 0.0f;
+            float res_c1mo = 0.0f;float res_c2mo = 0.0f;
+            float res_c1h = 0.0f;float res_c2h = 0.0f;float res_c1e = 0.0f;float res_c2e = 0.0f;
+            float res_c1hmo = 0.0f;float res_c2hmo = 0.0f; float res_c1emo = 0.0f;float res_c2emo = 0.0f;
+
+                statics_command.clear();
+
+               /* Map<String, Static> s1_20 = df3(m.c1(), m.date(), str,20);
+                Map<String, Static> s1_10 = df3(m.c1(), m.date(), str,10);
+                Map<String, Static> s1_5 = df3(m.c1(), m.date(), str,5);
+                Map<String, Static> s1_3 = df3(m.c1(), m.date(), str,3);
+                Map<String, Static> s1_1 = df3(m.c1(), m.date(), str,1);
+                Map<String, Static> s2_20 = df3(m.c2(), m.date(), str,20);
+                Map<String, Static> s2_10 = df3(m.c2(), m.date(), str,10);
+                Map<String, Static> s2_5 = df3(m.c2(), m.date(), str,5);
+                Map<String, Static> s2_3 = df3(m.c2(), m.date(), str,3);
+                Map<String, Static> s2_1 = df3(m.c2(), m.date(), str,1);
+*/
+
+               /* System.out.println(s1_10.get(m.c1()).agh() +" "+s1_3.get(m.c1()).agh()+ " " + s1_1.get(m.c1()).agh()) ;*/
+                /*if(s1_10.get(m.c1()).agh() > s1_3.get(m.c1()).agh() &&  s1_3.get(m.c1()).agh() > s1_1.get(m.c1()).agh() + 1){
+                    res_c1 = (float) (s1_10.get(m.c1()).agh()*4 - s1_3.get(m.c1()).agh()*3) + s1_10.get(m.c1()).max_gh()/2;
+                }
+                if(s1_10.get(m.c1()).agh() == s1_3.get(m.c1()).agh() &&  s1_3.get(m.c1()).agh() == s1_1.get(m.c1()).agh()){
+                    res_c1 = (float) (s1_10.get(m.c1()).agh());
+                }
+                if(s1_10.get(m.c1()).agh() <  s1_3.get(m.c1()).agh() &&  s1_3.get(m.c1()).agh() == s1_1.get(m.c1()).agh()){
+                    res_c1 = (float) (s1_10.get(m.c1()).agh()*4 - s1_10.get(m.c1()).max_gh()/2);
+                }
+                if(s1_10.get(m.c1()).agh() <  s1_3.get(m.c1()).agh() &&  s1_3.get(m.c1()).agh() <= s1_1.get(m.c1()).agh()){
+                    res_c1 = (float) (s1_10.get(m.c1()).agh()*4 - s1_3.get(m.c1()).agh()*3);
+                }
+
+
+
+
+                if(s2_10.get(m.c2()).age() > s2_3.get(m.c2()).age() &&  s2_3.get(m.c2()).age() > s2_1.get(m.c2()).age()){
+                    res_c2 = (float) (s2_10.get(m.c2()).age()*4 - s2_3.get(m.c2()).age()*3);
+                }
+                if(s2_10.get(m.c2()).age() == s2_3.get(m.c2()).age() &&  s2_3.get(m.c2()).age() == s2_1.get(m.c2()).age()){
+                    res_c2 = (float) (s2_10.get(m.c2()).age());
+                }
+                if(s2_10.get(m.c2()).age() <  s2_3.get(m.c2()).age() &&  s2_3.get(m.c2()).age() <= s2_1.get(m.c2()).age()){
+                    res_c2 = (float) (s2_10.get(m.c2()).age()*4 - s2_3.get(m.c2()).age()*3);
+                }*/
+               /* res_c1h = ((s1_20.get(m.c1()).agh() + s1_10.get(m.c1()).agh() + s1_5.get(m.c1()).agh() + s1_3.get(m.c1()).agh()+s1_1.get(m.c1()).agh()));
+                res_c1e = ((s1_20.get(m.c1()).age() + s1_10.get(m.c1()).age() + s1_5.get(m.c1()).age() + s1_3.get(m.c1()).age()+s1_1.get(m.c1()).age()));
+                res_c2h = ((s2_20.get(m.c2()).agh() + s2_10.get(m.c2()).agh() + s2_5.get(m.c2()).agh() + s2_3.get(m.c2()).agh()+s2_1.get(m.c2()).agh()));
+                res_c2e = ((s2_20.get(m.c2()).age() + s2_10.get(m.c2()).age() + s2_5.get(m.c2()).age() + s2_3.get(m.c2()).age()+s2_1.get(m.c2()).age()));
+                res_c1hmo = ((s1_20.get(m.c1()).aghmo() + s1_10.get(m.c1()).aghmo() + s1_5.get(m.c1()).aghmo() + s1_3.get(m.c1()).aghmo()+s1_1.get(m.c1()).aghmo()));
+                res_c1emo = ((s1_20.get(m.c1()).agemo() + s1_10.get(m.c1()).agemo() + s1_5.get(m.c1()).agemo() + s1_3.get(m.c1()).agemo()+s1_1.get(m.c1()).agemo()));
+                res_c2hmo = ((s2_20.get(m.c2()).aghmo() + s2_10.get(m.c2()).aghmo() + s2_5.get(m.c2()).aghmo() + s2_3.get(m.c2()).aghmo()+s2_1.get(m.c2()).aghmo()));
+                res_c2emo = ((s2_20.get(m.c2()).agemo() + s2_10.get(m.c2()).agemo() + s2_5.get(m.c2()).agemo() + s2_3.get(m.c2()).agemo()+s2_1.get(m.c2()).agemo()));
+               */ res_c1 = res_c1h/5 + res_c1e/5;
+                res_c2 = res_c2e/5 + res_c2h/5;
+                res_c1mo = res_c1hmo/5 + res_c1emo/5;
+                res_c2mo = res_c2hmo/5 + res_c2emo/5;
+                int res1 = m.c1p1()+m.c1p2()+m.c1p3();int res2 = m.c2p1()+m.c2p2()+m.c2p3();
+
+
+                 int tot1c = (int) (res_c1/2);int tot2c = (int) (res_c2/2);
+                if (res_c1h%5 == 0 && res1 >= 2){a ++;
+                } else if (res_c1h%5 == 0) {b++;}
+                if (res_c2e%5 == 0 && res2 >= 2){c ++;
+                } else if (res_c2e%5 == 0) {d++;}
+
+                if (res_c1h/5 == res_c2e/5 && res1 == res2){f ++;
+                } else if (res_c1h/5 == res_c2e/5) {g++;}
+
+                if (res_c1h/5 + res_c2e/5 < 6 && res1 + res2 < 5.5){k ++;
+                } else if (res_c1h/5 + res_c2e/5 < 5.5) {l++;}
+
+                if (res_c1h/5 + res_c2e/5 > 5.5 && res1 + res2 > 5.5){dd ++;
+                } else if (res_c1h/5 + res_c2e/5 > 5.5) {
+                    ff++;
+                }
+
+               /* System.out.println(m.c1() + " " + m.c2() + " " + m.date() + " " + res_c1 + " " +  res_c2 + "      " + (m.c1p1()+m.c1p2()+m.c1p3())+"-"+(m.c2p1()+m.c2p2()+m.c2p3()));
+                System.out.println(res_c1h/5);
+                *//*System.out.println(s1_20.get(m.c1()).agh() + " " + s1_10.get(m.c1()).agh() + " " + s1_5.get(m.c1()).agh() + " " + s1_3.get(m.c1()).agh() + " " +s1_1.get(m.c1()).agh());
+                *//*System.out.println(res_c2e/5);
+               *//* System.out.println(s2_20.get(m.c2()).age() + " " + s2_10.get(m.c2()).age() + " " + s2_5.get(m.c2()).age() + " " + s2_3.get(m.c2()).age() + " " +s2_1.get(m.c2()).age());
+*//*
+                System.out.println(res_c1hmo/5);
+               *//* System.out.println(s1_20.get(m.c1()).aghmo() + " " + s1_10.get(m.c1()).aghmo() + " " + s1_5.get(m.c1()).aghmo() + " " + s1_3.get(m.c1()).aghmo() + " " +s1_1.get(m.c1()).aghmo());
+               *//* System.out.println(res_c2emo/5);*/
+                /*System.out.println(s2_20.get(m.c2()).agemo() + " " + s2_10.get(m.c2()).agemo() + " " + s2_5.get(m.c2()).agemo() + " " + s2_3.get(m.c2()).agemo() + " " +s2_1.get(m.c2()).agemo());
+*/
+              /*  System.out.println((m.c1p1()+m.c1p2()+m.c1p3()+m.c2p1()+m.c2p2()+m.c2p3()) + " " +
+                                ((s1_20.get(m.c1()).agh() + s1_10.get(m.c1()).agh() + s1_5.get(m.c1()).agh() + s1_3.get(m.c1()).agh()+s1_1.get(m.c1()).agh())/5 +
+                        (s2_20.get(m.c2()).age() + s2_10.get(m.c2()).age() + s2_5.get(m.c2()).age() + s2_3.get(m.c2()).age()+s2_1.get(m.c2()).age())/5) + " " +
+                        ((s1_20.get(m.c1()).aghmo() + s1_10.get(m.c1()).aghmo() + s1_5.get(m.c1()).aghmo() + s1_3.get(m.c1()).aghmo()+s1_1.get(m.c1()).aghmo())/5+
+                                (s2_20.get(m.c2()).agemo() + s2_10.get(m.c2()).agemo() + s2_5.get(m.c2()).agemo() + s2_3.get(m.c2()).agemo()+s2_1.get(m.c2()).agemo())/5)
+                      );*/
+
+                /* float goal_a_all_c1 = (float) ((statics_command.get(m.c1()).agh() + statics_command.get(m.c1()).age())/2);
+                float goal_a_all_c2 = (float) ((statics_command.get(m.c2()).agh() + statics_command.get(m.c2()).age())/2);
+                float goal_amo_all_c1 = (float) ((statics_command.get(m.c1()).aghmo() + statics_command.get(m.c1()).agemo())/2);
+                float goal_amo_all_c2 = (float) ((statics_command.get(m.c2()).aghmo() + statics_command.get(m.c2()).agemo())/2);
+                float av_goal_max_min_c1 = (statics_command.get(m.c1()).max_gh() + statics_command.get(m.c1()).min_gh())/2;
+                float av_goal_max_min_c2 = (statics_command.get(m.c2()).max_ge() + statics_command.get(m.c2()).min_ge())/2;
+                float av_mo_max_min_c1 = (statics_command.get(m.c1()).max_ghmo() + statics_command.get(m.c1()).min_ghmo())/2;
+                float av_mo_max_min_c2 = (statics_command.get(m.c2()).max_gemo() + statics_command.get(m.c2()).min_gemo())/2;
+
+                float a11 = (goal_a_all_c1 - goal_amo_all_c2)/2;
+                float a12 = (float) ((statics_command.get(m.c1()).agh() - statics_command.get(m.c2()).agemo())/2);
+                float a13 = av_goal_max_min_c1 - av_mo_max_min_c2;
+
+
+                float a1c1 = (goal_a_all_c1 - goal_amo_all_c2)/2;
+                float a1c2 = (goal_a_all_c2 - goal_amo_all_c1)/2;
+                float a12c1 = (float) ((statics_command.get(m.c1()).agh() - statics_command.get(m.c2()).agemo())/2);
+                float a12c2 = (float) ((statics_command.get(m.c2()).age() - statics_command.get(m.c1()).aghmo())/2);
+
+
+
+
+                float a1111 = (float) ((goal_a_all_c1 + statics_command.get(m.c1()).agh() - a1c1 - a12c1)/2);
+                float a2222 = (float) ((goal_a_all_c2 + statics_command.get(m.c2()).age() - a1c2 - a12c2)/2);*/
+
+                public Ert ert1(float f1, float f2, MatchWithStat m, float f3, float f4, Ert ert, Double f5, int a){
+                        ert.c++;
+                        boolean b = false;
+                        float c = 0.0f;
+                        if(a == 1){b = f1 + f4 > f2;c =(m.c1p1() + m.c1p2() + m.c1p3() + f3) - (m.c2p1() + m.c2p2() + m.c2p3());}
+                        if(a == 2){b = f1 < f2 + f4;c =(m.c2p1() + m.c2p2() + m.c2p3() + f3) - (m.c1p1() + m.c1p2() + m.c1p3());}
+                        if(b && c > 0){ert.a++;ert.f = (float) (ert.f + f5 - 1);}
+                        else if (b && c < 0){ert.f = ert.f - 1;}
+                        else if(b && c == 0){ert.a++;}
+                        return ert;
+                    }
+                    public Ert ert2(float f1, float f2, MatchWithStat m, float f3,  Ert ert, Double f5, int a){
+                        ert.c++;
+                        boolean b = false; boolean d = false;
+                        float c = 0.0f;
+                        if(a == 1){b = f1 + f2 > f3;d =m.c1p1() + m.c1p2() + m.c1p3() + f3 + m.c2p1() + m.c2p2() + m.c2p3() > f3;}
+                        if(a == 2){b = f1 + f2 < f3;d =m.c1p1() + m.c1p2() + m.c1p3() + f3 + m.c2p1() + m.c2p2() + m.c2p3() < f3;}
+                        if(b && d){ert.a++;ert.f = (float) (ert.f + f5 - 1);}
+                        else if (b && !d){ert.f = ert.f - 1;}
+                        return ert;
+                    }
+
+                    public void df2(String command, Date date, String str) throws SQLException {
+                        int count1ph = 0, count2ph = 0, count3ph = 0;
+                        int count1pmoh = 0, count2pmoh = 0, count3pmoh = 0;
+                        int count1pe = 0, count2pe = 0, count3pe = 0;
+                        int count1pmoe = 0, count2pmoe = 0, count3pmoe = 0;
+                        int max_gh = 0, max_ge = 0,max_ghmo = 0, max_gemo = 0;
+                        int min_gh = 20;int min_ge = 20, min_ghmo = 20, min_gemo = 20;
+                        int a = 10, b = 5;
+                        ResultSet res = searchB(b,command, null, date, str);
+                        while (res.next()){
+                            count1ph = count1ph +res.getInt(5);count2ph = count2ph +res.getInt(7);count3ph = count3ph +res.getInt(9);
+                            count1pmoh = count1pmoh +res.getInt(6);count2pmoh = count2pmoh +res.getInt(8);count3pmoh = count3pmoh +res.getInt(10);
+                            if(res.getInt(5)+res.getInt(7)+res.getInt(9)>max_gh)
+                            {max_gh = res.getInt(5)+res.getInt(7)+res.getInt(9);}
+                            if(res.getInt(5)+res.getInt(7)+res.getInt(9)<min_gh)
+                            {min_gh = res.getInt(5)+res.getInt(7)+res.getInt(9);}
+                            if(res.getInt(6)+res.getInt(8)+res.getInt(10)>max_ghmo)
+                            {max_ghmo = res.getInt(6)+res.getInt(8)+res.getInt(10);}
+                            if(res.getInt(6)+res.getInt(8)+res.getInt(10)<min_ghmo)
+                            {min_ghmo = res.getInt(6)+res.getInt(8)+res.getInt(10);}
+                        }
+                        ResultSet res1 = searchB(b,null, command, date, str);
+                        while (res1.next()){
+                            count1pe = count1pe +res1.getInt(6);count2pe = count2pe +res1.getInt(8);count3pe = count3pe +res1.getInt(10);
+                            count1pmoe = count1pmoe +res1.getInt(5);count2pmoe= count2pmoe +res1.getInt(7);count3pmoe = count3pmoe +res1.getInt(9);
+                            if(res1.getInt(6)+res1.getInt(8)+res1.getInt(10)>max_ge)
+                            {max_ge = res1.getInt(6)+res1.getInt(8)+res1.getInt(10);}
+                            if(res1.getInt(5)+res1.getInt(7)+res1.getInt(9)<min_ge)
+                            {min_ge = res1.getInt(5)+res1.getInt(7)+res1.getInt(9);}
+                            if(res1.getInt(6)+res1.getInt(8)+res1.getInt(10)>max_gemo)
+                            {max_gemo = res1.getInt(6)+res1.getInt(8)+res1.getInt(10);}
+                            if(res1.getInt(5)+res1.getInt(7)+res1.getInt(9)<min_gemo)
+                            {min_gemo = res1.getInt(5)+res1.getInt(7)+res1.getInt(9);}
+                        }
+                        statics_command.put(command, new Static((count1ph+count2ph+count3ph)/b, (count1pe+count2pe+count3pe)/b, min_gh, min_ge,
+                                max_gh, max_ge, (count1pmoh+count2pmoh+count2pmoh)/b, (count1pmoe+count2pmoe+count3pmoe)/b, min_ge, min_gemo, max_ge, max_gemo));
+                    }
+                    public Map<String, Static> df3(String command, Date date, String str, int day) throws SQLException {
+                        Map<String, Static> s = new HashMap<>();
+                        int count1ph = 0, count2ph = 0, count3ph = 0;
+                        int count1pmoh = 0, count2pmoh = 0, count3pmoh = 0;
+                        int count1pe = 0, count2pe = 0, count3pe = 0;
+                        int count1pmoe = 0, count2pmoe = 0, count3pmoe = 0;
+                        int max_gh = 0, max_ge = 0,max_ghmo = 0, max_gemo = 0;
+                        int min_gh = 20;int min_ge = 20, min_ghmo = 20, min_gemo = 20;
+                        int count = 0;
+                        ResultSet res = searchB(day,command, null, date, str);
+                        while (res.next()){
+                            count1ph = count1ph +res.getInt(5);count2ph = count2ph +res.getInt(7);count3ph = count3ph +res.getInt(9);
+                            count1pmoh = count1pmoh +res.getInt(6);count2pmoh = count2pmoh +res.getInt(8);count3pmoh = count3pmoh +res.getInt(10);
+                            if(res.getInt(5)+res.getInt(7)+res.getInt(9)>max_gh)
+                            {max_gh = res.getInt(5)+res.getInt(7)+res.getInt(9);}
+                            if(res.getInt(5)+res.getInt(7)+res.getInt(9)<min_gh)
+                            {min_gh = res.getInt(5)+res.getInt(7)+res.getInt(9);}
+                            if(res.getInt(6)+res.getInt(8)+res.getInt(10)>max_ghmo)
+                            {max_ghmo = res.getInt(6)+res.getInt(8)+res.getInt(10);}
+                            if(res.getInt(6)+res.getInt(8)+res.getInt(10)<min_ghmo)
+                            {min_ghmo = res.getInt(6)+res.getInt(8)+res.getInt(10);}
+                        }
+                        ResultSet res1 = searchB(day,null, command, date, str);
+                        while (res1.next()){
+                            count1pe = count1pe +res1.getInt(6);count2pe = count2pe +res1.getInt(8);count3pe = count3pe +res1.getInt(10);
+                            count1pmoe = count1pmoe +res1.getInt(5);count2pmoe= count2pmoe +res1.getInt(7);count3pmoe = count3pmoe +res1.getInt(9);
+                            if(res1.getInt(6)+res1.getInt(8)+res1.getInt(10)>max_ge)
+                            {max_ge = res1.getInt(6)+res1.getInt(8)+res1.getInt(10);}
+                            if(res1.getInt(5)+res1.getInt(7)+res1.getInt(9)<min_ge)
+                            {min_ge = res1.getInt(5)+res1.getInt(7)+res1.getInt(9);}
+                            if(res1.getInt(6)+res1.getInt(8)+res1.getInt(10)>max_gemo)
+                            {max_gemo = res1.getInt(6)+res1.getInt(8)+res1.getInt(10);}
+                            if(res1.getInt(5)+res1.getInt(7)+res1.getInt(9)<min_gemo)
+                            {min_gemo = res1.getInt(5)+res1.getInt(7)+res1.getInt(9);}
+                        }
+                        s.put(command, new Static((count1ph+count2ph+count3ph)/day, (count1pe+count2pe+count3pe)/day, min_gh, min_ge,
+                                max_gh, max_ge, (count1pmoh+count2pmoh+count2pmoh)/day, (count1pmoe+count2pmoe+count3pmoe)/day, min_ge, min_gemo, max_ge, max_gemo));
+                        return s;
+                    }
+                    public Static dfHome(String command, Date date, int day) throws SQLException {
+
+                            int count1ph = 0, count2ph = 0, count3ph = 0;
+                            int count1pmoh = 0, count2pmoh = 0, count3pmoh = 0;
+                            int count1pe = 0, count2pe = 0, count3pe = 0;
+                            int count1pmoe = 0, count2pmoe = 0, count3pmoe = 0;
+                            int max_gh = 0, max_ge = 0,max_ghmo = 0, max_gemo = 0;
+                            int min_gh = 20;int min_ge = 20, min_ghmo = 20, min_gemo = 20;
+                            int count = 0;
+                            ResultSet res = searchB(day,command, null, date, null);
+                            while (res.next()){
+                                count1ph = count1ph +res.getInt(5);count2ph = count2ph +res.getInt(7);count3ph = count3ph +res.getInt(9);
+                                count1pmoh = count1pmoh +res.getInt(6);count2pmoh = count2pmoh +res.getInt(8);count3pmoh = count3pmoh +res.getInt(10);
+                                if(res.getInt(5)+res.getInt(7)+res.getInt(9)>max_gh)
+                                {max_gh = res.getInt(5)+res.getInt(7)+res.getInt(9);}
+                                if(res.getInt(5)+res.getInt(7)+res.getInt(9)<min_gh)
+                                {min_gh = res.getInt(5)+res.getInt(7)+res.getInt(9);}
+                                if(res.getInt(6)+res.getInt(8)+res.getInt(10)>max_ghmo)
+                                {max_ghmo = res.getInt(6)+res.getInt(8)+res.getInt(10);}
+                                if(res.getInt(6)+res.getInt(8)+res.getInt(10)<min_ghmo)
+                                {min_ghmo = res.getInt(6)+res.getInt(8)+res.getInt(10);}
+                            }
+                            ResultSet res1 = searchB(day,null, command, date, null);
+                            while (res1.next()){
+                                count1pe = count1pe +res1.getInt(6);count2pe = count2pe +res1.getInt(8);count3pe = count3pe +res1.getInt(10);
+                                count1pmoe = count1pmoe +res1.getInt(5);count2pmoe= count2pmoe +res1.getInt(7);count3pmoe = count3pmoe +res1.getInt(9);
+                                if(res1.getInt(6)+res1.getInt(8)+res1.getInt(10)>max_ge)
+                                {max_ge = res1.getInt(6)+res1.getInt(8)+res1.getInt(10);}
+                                if(res1.getInt(5)+res1.getInt(7)+res1.getInt(9)<min_ge)
+                                {min_ge = res1.getInt(5)+res1.getInt(7)+res1.getInt(9);}
+                                if(res1.getInt(6)+res1.getInt(8)+res1.getInt(10)>max_gemo)
+                                {max_gemo = res1.getInt(6)+res1.getInt(8)+res1.getInt(10);}
+                                if(res1.getInt(5)+res1.getInt(7)+res1.getInt(9)<min_gemo)
+                                {min_gemo = res1.getInt(5)+res1.getInt(7)+res1.getInt(9);}
+                            }
+
+                            return new Static((count1ph+count2ph+count3ph)/day, (count1pe+count2pe+count3pe)/day, min_gh, min_ge,
+                                    max_gh, max_ge, (count1pmoh+count2pmoh+count2pmoh)/day, (count1pmoe+count2pmoe+count3pmoe)/day,
+                                    min_ge, min_gemo, max_ge, max_gemo);
+                        }

@@ -46,6 +46,24 @@ public interface GameRepository extends JpaRepository<Game, Long> {
             """)
     List<Game> findUpcoming(String league, LocalDate from);
 
+    /**
+     * Ближайшие матчи лиги в диапазоне дат. В отличие от {@link #findUpcoming} имеет
+     * верхнюю границу: алерты по просадке показывают ставку на несколько дней вперёд,
+     * а не на всё расписание до конца сезона.
+     */
+    @Query("""
+            select distinct g from Game g
+            join fetch g.homeTeam
+            join fetch g.awayTeam
+            join fetch g.league
+            where g.league.code = :league
+              and g.status in ('SCHEDULED','LIVE')
+              and (g.gameType is null or g.gameType in (2, 3))
+              and g.playDate between :from and :to
+            order by g.playDate asc
+            """)
+    List<Game> findUpcomingBetween(String league, LocalDate from, LocalDate to);
+
     @Query("""
             select distinct g from Game g
             join fetch g.homeTeam

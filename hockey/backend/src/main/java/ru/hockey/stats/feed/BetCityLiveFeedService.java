@@ -8,9 +8,13 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import ru.hockey.stats.calc.ScorePicks;
 import ru.hockey.stats.domain.Game;
+import ru.hockey.stats.domain.League;
 import ru.hockey.stats.domain.OddsLine;
+import ru.hockey.stats.domain.Team;
 import ru.hockey.stats.repo.GameRepository;
 import ru.hockey.stats.repo.OddsLineRepository;
+import ru.hockey.stats.repo.TeamRepository;
+import ru.hockey.stats.service.DirectoryService;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -24,10 +28,14 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 
 /**
  * Реальные букмекерские котировки BetCity через внутренний JSON API линии.
@@ -107,6 +115,56 @@ public class BetCityLiveFeedService {
             "Голы в бол", "Видеопросмотры", "Победитель", "Итоги", "Кто выше",
             "Вылет", "Пара финалистов", "Первые матчи");
 
+    /**
+     * Минимум сыгранных матчей в лиге, чтобы заводить в ней новые. Ниже порога форму
+     * команд и проходимость рынков считать не на чем, и подбор по такой лиге
+     * остался бы пустым (то же правило, что у {@link MarathonLiveFeedService}).
+     */
+    static final int MIN_HISTORY_GAMES = 20;
+
+    /**
+     * Название чемпионата BetCity → код лиги в нашей базе. Сравнение по подстроке,
+     * порядок важен: «Чехия» проверяется раньше «Extraliga», иначе словацкая
+     * Extraliga уезжала бы в чешский чемпионат.
+     */
+    private static final Map<String, String> LEAGUE_CODES = new LinkedHashMap<>();
+
+    static {
+        LEAGUE_CODES.put("Чехия", "CZE");
+        LEAGUE_CODES.put("КХЛ", "KHL");
+        LEAGUE_CODES.put("ВХЛ", "VHL");
+        LEAGUE_CODES.put("АХЛ", "AHL");
+        LEAGUE_CODES.put("AHL", "AHL");
+        LEAGUE_CODES.put("SHL", "SHL");
+        LEAGUE_CODES.put("Liiga", "LIIGA");
+        LEAGUE_CODES.put("DEL", "DEL");
+        LEAGUE_CODES.put("National League", "NLA");
+        LEAGUE_CODES.put("NHL", "NHL");
+    }
+
+    /**
+     * Лиги, в которых BetCity заводит новые матчи. Сюда входит только чешская
+     * экстралига: её нет в прематче Marathon (см. {@link MarathonLiveFeedService}),
+     * и без этой строки в таблице {@code game} котировку было не на что положить —
+     * подбор по чемпионату оставался пустым.
+     *
+     * <p>Остальные лиги создаёт Marathon, а NHL — NHL API. Дублировать их здесь
+     * нельзя: линия BetCity печатает и второй дивизион («Чехия. Maxa Liga»,
+     * «Германия. DEL2»), и его клубы попали бы в основную лигу, сломав форму команд.
+     */
+    private static final Set<String> CREATE_IN = Set.of("CZE");
+
+    /**
+     * Чемпионаты, которые содержат название нашей лиги, но являются другим турниром.
+     * BetCity печатает и «Чехия. Extraliga», и «Чехия. Maxa Liga» — второй чешский
+     * дивизион. Без этой проверки его клубы (Дукла Йиглава, Всетин, Славия Прага)
+     * заводились в лигу CZE рядом с Extraliga и ломали форму команд чемпионата.
+     */
+    private static final List<String> OTHER_DIVISIONS = List.of("Maxa Liga");
+
+    /** Префикс внешнего идентификатора созданных из BetCity матчей. */
+    static final String EXTERNAL_PREFIX = "BETCITY-";
+
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(20))
             .followRedirects(HttpClient.Redirect.NORMAL)
@@ -116,6 +174,8 @@ public class BetCityLiveFeedService {
 
     private final GameRepository gameRepo;
     private final OddsLineRepository oddsRepo;
+    private final TeamRepository teamRepo;
+    private final DirectoryService directory;
 
     @Value("${feed.betcity.base-url:https://ad.betcity.ru}")
     private String baseUrl;
@@ -126,9 +186,12 @@ public class BetCityLiveFeedService {
     @Value("${feed.betcity.bookmaker:BetCity}")
     private String bookmaker = "BetCity";
 
-    public BetCityLiveFeedService(GameRepository gameRepo, OddsLineRepository oddsRepo) {
+    public BetCityLiveFeedService(GameRepository gameRepo, OddsLineRepository oddsRepo,
+                                  TeamRepository teamRepo, DirectoryService directory) {
         this.gameRepo = gameRepo;
         this.oddsRepo = oddsRepo;
+        this.teamRepo = teamRepo;
+        this.directory = directory;
     }
 
     /**
@@ -142,26 +205,41 @@ public class BetCityLiveFeedService {
             root = fetchJson();
         } catch (Exception e) {
             log.error("BetCity API: не удалось загрузить линию: {}", e.getMessage());
-            return new RefreshResult(0, 0, 0, e.getMessage());
+            return new RefreshResult(0, 0, 0, 0, e.getMessage());
         }
 
         List<EventInfo> events = parseEvents(root);
         if (events.isEmpty()) {
             log.warn("BetCity API: в линии не найдено событий");
-            return new RefreshResult(0, 0, 0, "нет событий");
+            return new RefreshResult(0, 0, 0, 0, "нет событий");
         }
 
         // Индекс матчей базы по первому слову имени домашней команды — тот же приём,
         // что и у Marathon: источники подписывают команды по-разному, и «Амур»
         // должно находиться как «Амур Хабаровск».
         Map<String, List<Game>> gameIndex = buildGameIndex();
+        // Матч можно создать только в лиге с историей: без сыгранных игр не считается
+        // ни форма команд, ни проходимость рынка, и подбор по такой лиге был бы пуст.
+        Set<String> playable = leaguesWithHistory();
 
         int matched = 0;
+        int created = 0;
         Map<Game, List<OddsLine>> linesByGame = new LinkedHashMap<>();
         for (EventInfo ev : events) {
             Game game = chooseGame(gameIndex, ev);
             if (game == null) {
-                continue;
+                Creation creation = createGame(ev, playable);
+                if (creation == null) {
+                    continue;
+                }
+                game = creation.game();
+                if (creation.created()) {
+                    created++;
+                }
+                // created-матч кладём в индекс: линия печатает одну и ту же пару в
+                // нескольких блоках, и без индекса второй блок завёл бы дубль.
+                gameIndex.computeIfAbsent(firstToken(game.getHomeTeam().getName()),
+                        k -> new ArrayList<>()).add(game);
             }
             matched++;
             linesByGame.computeIfAbsent(game, k -> new ArrayList<>())
@@ -173,8 +251,94 @@ public class BetCityLiveFeedService {
             lines += saveLines(entry.getKey(), entry.getValue());
         }
 
-        log.info("BetCity API: событий {}, сопоставлено {}, линий {}", events.size(), matched, lines);
-        return new RefreshResult(events.size(), matched, lines, "");
+        log.info("BetCity API: событий {}, сопоставлено {}, создано {}, линий {}",
+                events.size(), matched, created, lines);
+        return new RefreshResult(events.size(), matched, created, lines, "");
+    }
+
+    /**
+     * <p>Нужен там, где Marathon линию не держит: чешская Extraliga в прематче
+     * Marathon отсутствует, а без строки в таблице {@code game} котировку
+     * сохранить не на что, и подбор по чемпионату остаётся пустым.
+     *
+     * <p>Создаём только лиги с историей ({@code playable}) и не трогаем NHL — его
+     * расписание ведёт NHL API. Повторная загрузка обновляет тот же матч по
+     * {@code externalId}, второй записи не появляется.
+     * @return матч и признак того, что строка заведена впервые; {@code null}, если
+     *         событие не наше (чужая лига, нет истории или одна команда с двух сторон)
+     */
+    Creation createGame(EventInfo ev, Set<String> playable) {
+        String code = leagueCode(ev.leagueName());
+        if (code == null || !playable.contains(code) || !CREATE_IN.contains(code)) {
+            return null;
+        }
+
+        String externalId = EXTERNAL_PREFIX + ev.eventId();
+        Optional<Game> known = gameRepo.findByExternalId(externalId);
+        if (known.isPresent()) {
+            return new Creation(known.get(), false);
+        }
+
+        League league = directory.findOrCreateLeague(code, ev.leagueName(), null, "BETCITY");
+        Team home = findOrCreateTeam(league, ev.rawHome());
+        Team away = findOrCreateTeam(league, ev.rawAway());
+        if (home.getId() != null && home.getId().equals(away.getId())) {
+            return null;
+        }
+
+        // Дата матча — по Москве: ночная игра не должна уезжать во вчерашний день.
+        LocalDate playDate = ev.kickoffUtc().plusHours(3).toLocalDate();
+        Optional<Game> same = gameRepo.findFirstByLeagueCodeAndPlayDateAndHomeTeamAndAwayTeam(
+                code, playDate, home, away);
+        if (same.isPresent()) {
+            Game existing = same.get();
+            if (existing.getExternalId() == null) {
+                existing.setExternalId(externalId);
+                gameRepo.save(existing);
+            }
+            return new Creation(existing, false);
+        }
+
+        Game game = new Game();
+        game.setLeague(league);
+        game.setSeason(NhlFeedService.seasonOf(playDate));
+        game.setPlayDate(playDate);
+        game.setKickoffAt(ev.kickoffUtc());
+        game.setHomeTeam(home);
+        game.setAwayTeam(away);
+        game.setStatus(Game.SCHEDULED);
+        game.setSource("BETCITY");
+        game.setExternalId(externalId);
+        return new Creation(gameRepo.save(game), true);
+    }
+
+    /**
+     * Команда лиги по имени из линии. Сначала «одно имя продолжает другое», затем
+     * поиск по слову, уникальному для лиги: BetCity подписывает клубы полнее базы
+     * («Спарта Прага», «ХК Маунтфилд», «ХК Мотор Ческе-Будеёвице»), тогда как в базе
+     * клуб записан коротко. Логика та же, что у {@link MarathonLiveFeedService}.
+     */
+    private Team findOrCreateTeam(League league, String name) {
+        String normalized = Line4BetService.normalize(name);
+        List<Team> teams = teamRepo.findByLeagueCodeOrderByName(league.getCode());
+        for (Team t : teams) {
+            if (Line4BetService.sameTeam(Line4BetService.normalize(t.getName()), normalized)) {
+                return t;
+            }
+        }
+        Team byWord = MarathonLiveFeedService.matchByUniqueWord(teams, normalized);
+        return byWord != null ? byWord : directory.findOrCreateTeam(league, name, null, null);
+    }
+
+    /** Коды лиг, где сыграно достаточно матчей, чтобы считать форму и проходимость. */
+    private Set<String> leaguesWithHistory() {
+        Set<String> codes = new HashSet<>();
+        for (GameRepository.LeagueFinalCount row : gameRepo.countFinalByLeague()) {
+            if (row.getCnt() >= MIN_HISTORY_GAMES) {
+                codes.add(row.getLeague());
+            }
+        }
+        return codes;
     }
 
     /** GET JSON API: вся прематч-линия хоккея одним ответом. */
@@ -245,8 +409,35 @@ public class BetCityLiveFeedService {
         return false;
     }
 
+    /**
+     * Код лиги по названию чемпионата BetCity. Сравнение по подстроке в порядке
+     * {@link #LEAGUE_CODES}: «Чехия. Extraliga» и «Словакия. Extraliga» различаются
+     * только страной, поэтому чешский ключ проверяется первым. Чемпионаты других
+     * дивизионов ({@link #OTHER_DIVISIONS}) не относятся ни к одной нашей лиге.
+     */
+    static String leagueCode(String champName) {
+        if (champName == null || champName.isBlank()) {
+            return null;
+        }
+        for (String other : OTHER_DIVISIONS) {
+            if (champName.contains(other)) {
+                return null;
+            }
+        }
+        for (Map.Entry<String, String> e : LEAGUE_CODES.entrySet()) {
+            if (champName.contains(e.getKey())) {
+                return e.getValue();
+            }
+        }
+        return null;
+    }
+
+    /** Матч, найденный или заведённый для события, и признак новой строки. */
+    record Creation(Game game, boolean created) {
+    }
+
     /** Одно событие линии: команды, время начала (UTC), лига, исходный JSON. */
-    record EventInfo(String home, String away, String rawHome, String rawAway,
+    record EventInfo(String eventId, String home, String away, String rawHome, String rawAway,
                      String leagueName, LocalDateTime kickoffUtc, JsonNode raw) {
     }
 
@@ -262,7 +453,8 @@ public class BetCityLiveFeedService {
             return null;
         }
         LocalDateTime kickoffUtc = LocalDateTime.ofInstant(Instant.ofEpochMilli(dateEv * 1000), ZoneOffset.UTC);
-        return new EventInfo(Line4BetService.normalize(home), Line4BetService.normalize(away),
+        return new EventInfo(String.valueOf(ev.path("id_ev").asLong(0)),
+                Line4BetService.normalize(home), Line4BetService.normalize(away),
                 home, away, champName, kickoffUtc, ev);
     }
 
@@ -494,9 +686,10 @@ public class BetCityLiveFeedService {
     }
 
     /** Результат обновления. */
-    public record RefreshResult(int totalEvents, int matched, int totalLines, String error) {
+    public record RefreshResult(int totalEvents, int matched, int created, int totalLines, String error) {
         public String describe() {
             return "событий " + totalEvents + ", сопоставлено " + matched
+                    + (created > 0 ? ", создано " + created : "")
                     + ", линий " + totalLines
                     + (error.isEmpty() ? "" : ", ошибок: " + error);
         }
