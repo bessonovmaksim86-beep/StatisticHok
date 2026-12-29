@@ -4,7 +4,7 @@ REM  Zapusk "Hockey Statistics" - odna knopka
 REM  Dvojnoj klik po etomu fajlu = server + avtomaticheski
 REM  otkrytyj brauzer.
 REM
-REM  Dostup s drugikh mashin vseti:  http://<IP-etoj-mashiny>:8080
+REM  Dostup s drugikh mashin vseti:  http://<IP-etoj-mashiny>:8082
 REM  (adres pechataetsya v okne pri zapuske)
 REM
 REM  VAZHNO: vse proverki sdelany cherez GOTO i CALL, a ne cherez
@@ -90,7 +90,7 @@ exit /b 1
 :after_build
 
 REM ============================================================
-REM  SHAZ 3. proverka sluzhby MySQL
+REM  SHAZ 3. proverka sluzhby MySQL (tol'ko dlya obychnogo rezhima)
 REM ============================================================
 net start | find /i "MySQL" > nul
 if errorlevel 1 goto :no_mysql
@@ -102,34 +102,35 @@ echo.
 echo WARNING: MySQL service is not running!
 echo The server will start, but will not see data in the database.
 echo Start it: Windows Services ^> MySQL80 ^> Start
+echo Or use portable mode: --spring.profiles.active=portable
 echo.
 echo Continuing in 5 seconds... (Ctrl+C to abort)
 call :pause_s 5
 
 REM ============================================================
-REM  SHAZ 4. branzmauer: otkryt li port 8080 dlya drugikh mashin
+REM  SHAZ 4. branzmauer: otkryt li port 8082 dlya drugikh mashin
 REM ============================================================
 :fw_check
-netsh advfirewall firewall show rule name="Hockey Stats 8080" > nul 2>&1
+netsh advfirewall firewall show rule name="Hockey Stats 8082" > nul 2>&1
 if errorlevel 1 goto :no_fw
-echo Firewall:  port 8080 is open for the network
+echo Firewall:  port 8082 is open for the network
 goto :free_port
 
 :no_fw
 echo.
-echo NOTE: Windows firewall has no rule for port 8080.
+echo NOTE: Windows firewall has no rule for port 8082.
 echo The server will work on THIS computer, but other computers
 echo on the network will NOT be able to connect.
 echo Run this command ONCE in an ADMINISTRATOR command prompt:
-echo   netsh advfirewall firewall add rule name="Hockey Stats 8080" dir=in action=allow protocol=TCP localport=8080
+echo   netsh advfirewall firewall add rule name="Hockey Stats 8082" dir=in action=allow protocol=TCP localport=8082
 echo.
 
 REM ============================================================
-REM  SHAZ 5. esli port 8080 zanyat - snimayem starsyj process
+REM  SHAZ 5. esli port 8082 zanyat - snimayem starsyj process
 REM ============================================================
 :free_port
 set "KILLED="
-for /f "tokens=5" %%P in ('netstat -ano ^| findstr ":8080 " ^| findstr "LISTENING"') do call :kill_pid %%P
+for /f "tokens=5" %%P in ('netstat -ano ^| findstr ":8082 " ^| findstr "LISTENING"') do call :kill_pid %%P
 
 REM ============================================================
 REM  SHAZ 6. uznaem vnutrenniy IP etoj mashiny
@@ -139,8 +140,8 @@ for /f "tokens=2 delims=:" %%A in ('ipconfig ^| findstr /c:"IPv4"') do call :try
 
 echo.
 echo ============================================================
-echo   This computer:   http://localhost:8080
-if defined MYIP echo   Other computers: http://!MYIP!:8080
+echo   This computer:   http://localhost:8082
+if defined MYIP echo   Other computers: http://!MYIP!:8082
 echo   Stop server:     Ctrl+C in this window
 echo ============================================================
 echo.
@@ -148,10 +149,15 @@ echo Starting server, please wait 20-40 seconds...
 echo.
 
 REM --- otkryvaem brauzer, kogda server uspel podnyatsya ---
-start "" cmd /c "ping -n 26 127.0.0.1 > nul & start http://localhost:8080"
+start "" cmd /c "ping -n 26 127.0.0.1 > nul & start http://localhost:8082"
 
 REM --- server rabotaet v etom okne; Ctrl+C ego ostanavlivaet ---
-"%JAVA%" --enable-native-access=ALL-UNNAMED -jar "%JAR%"
+REM Portable-rezhim (bez MySQL): data v .\data\hockey-stats.mv.db
+if "%1"=="--portable" (
+    "%JAVA%" --enable-native-access=ALL-UNNAMED -jar "%JAR%" --spring.profiles.active=portable
+) else (
+    "%JAVA%" --enable-native-access=ALL-UNNAMED -jar "%JAR%"
+)
 
 echo.
 echo Server stopped.
@@ -193,7 +199,7 @@ REM --- snimayem starsyj server; kazhdyj PID tol'ko odin raz ---
 echo %KILLED%| find " %1 " > nul
 if not errorlevel 1 exit /b 0
 set "KILLED=%KILLED% %1 "
-echo Stopping old server on port 8080 (PID %1)...
+echo Stopping old server on port 8082 (PID %1)...
 taskkill /PID %1 /F > nul 2>&1
 call :pause_s 2
 exit /b 0

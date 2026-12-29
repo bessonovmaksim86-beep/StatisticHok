@@ -18,7 +18,7 @@ pause
 exit /b 1
 
 :jar_ok
-echo Запуск на http://localhost:8080
+echo Запуск на http://localhost:8082
 echo Остановить: Ctrl+C
 echo.
 if exist "%JAVA_HOME%\bin\java.exe" goto :by_home

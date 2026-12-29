@@ -129,12 +129,17 @@ const dump = {
     { id: 'int', gameId: 'int', periodNo: 'int', homeGoals: 'int', awayGoals: 'int' }
   ),
 
-  // Прогоны, на которые ссылается market_stat: без них статистика осталась бы без
-  // метода и чемпионата.
+  // Прогоны, на которые ссылается market_stat и prediction: без них статистика
+  // и прогнозы остались бы без метода и чемпионата. Берём все прогоны, на которые
+  // есть ссылки из market_stat или prediction для будущих матчей.
   calcRun: rows(
     `select id, league_code, method, window_size, started_at, finished_at,
             games_total, status, message
-       from calc_run where id in (${inList}) order by id`,
+       from calc_run
+      where id in (${inList})
+         or id in (select calc_run_id from market_stat)
+         or id in (select calc_run_id from prediction p join game g on g.id = p.game_id where g.status in ('SCHEDULED','LIVE'))
+      order by id`,
     ['id', 'leagueCode', 'method', 'windowSize', 'startedAt', 'finishedAt',
       'gamesTotal', 'status', 'message'],
     { id: 'int', windowSize: 'int', gamesTotal: 'int' }

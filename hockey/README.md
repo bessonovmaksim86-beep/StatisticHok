@@ -5,6 +5,18 @@
 
 ## Как запускать
 
+### Быстрый запуск (без MySQL)
+
+```bat
+start.bat --portable
+```
+
+Сервер запустится на встроенной базе H2 в папке `.\data\`. Данные импортируются из дампа автоматически при первом запуске. Интерфейс: http://localhost:8082
+
+**Android:** скачайте `hockey/hockey-stats-debug.apk` и установите на телефон. Все данные уже внутри APK, интернет не нужен.
+
+### Обычный запуск (с MySQL)
+
 Нужны **JDK 21** и **MySQL 8** с запущенной службой. Maven ставить не нужно — в
 корне проекта лежит `mvnw.cmd`, он сам скачивает Maven при первой сборке. Node.js
 тоже не нужен: собранный интерфейс уже лежит в `backend/src/main/resources/static`.
@@ -18,17 +30,17 @@ start.bat      :: в корне проекта: собирает jar (если �
 ```bat
 cd hockey
 build.bat      :: собирает интерфейс (если есть Node.js) и jar (backend\target\hockey-stats.jar)
-start.bat      :: запускает сервер, затем открыть http://localhost:8080
+start.bat      :: запускает сервер, затем открыть http://localhost:8082
 ```
 
 `start.bat` сам берёт `JAVA_HOME` (по умолчанию `C:\Program Files\Java\jdk-21`),
-находит jar и поднимает сервер на `0.0.0.0:8080`. База `hockey_stats` и все таблицы
+находит jar и поднимает сервер на `0.0.0.0:8082`. База `hockey_stats` и все таблицы
 создаются автоматически при первом запуске — ничего выполнять в MySQL не нужно.
 
 **Первый запуск на новой машине** требует интернета: `mvnw.cmd` скачивает Maven,
 а тот — зависимости проекта (несколько минут, дальше сборка идёт офлайн).
 
-Доступ из домашней сети: `http://<ip-этого-компьютера>:8080`.
+Доступ из домашней сети: `http://<ip-этого-компьютера>:8082`.
 
 ### Первый запуск
 
@@ -682,17 +694,17 @@ frontend/                Vite + React 18 + Chart.js 4, собирается в s
 ```bat
 mvnw -f backend\pom.xml test              :: тесты ядра расчёта (68 тестов)
 mvnw -f backend\pom.xml spring-boot:run   :: запуск из исходников
-cd frontend && npm run dev                :: интерфейс на 5173 с прокси API на 8080
+cd frontend && npm run dev                :: интерфейс на 5173 с прокси API на 8082
 ```
 
 ```bash
-curl -X POST "localhost:8080/api/admin/sync"                              # одна кнопка «Обновить»
-curl -X POST "localhost:8080/api/admin/feed/line4bet?from=2025-10-01&to=2025-12-31"   # реальные коэффициенты за сезон
-curl -X POST "localhost:8080/api/admin/feed/marathon"                     # линия на будущие матчи
-curl -X POST "localhost:8080/api/admin/feed/betcity"                      # линия BetCity (ad.betcity.ru)
-curl -X POST "localhost:8080/api/admin/feed/reserve"                      # жив ли резерв (Fonbet/BetCity/Лига Ставок)
-curl "localhost:8080/api/stats/roi?league=NHL&method=Метод1&season=2025/2026"
-curl "localhost:8080/api/stats/seasons?league=NHL&method=Метод1"
-curl "localhost:8080/api/stats/roi/compare?league=NHL&market=TEAM_TOTAL&side=OVER&line=2.50&teamRef=AWAY"
-curl "localhost:8080/api/picks?league=NHL&minCoef=1.7&maxCoef=2.5&minRoi=0&minHit=60"  # лучшие по ROI и проходу
+curl -X POST "localhost:8082/api/admin/sync"                              # одна кнопка «Обновить»
+curl -X POST "localhost:8082/api/admin/feed/line4bet?from=2025-10-01&to=2025-12-31"   # реальные коэффициенты за сезон
+curl -X POST "localhost:8082/api/admin/feed/marathon"                     # линия на будущие матчи
+curl -X POST "localhost:8082/api/admin/feed/betcity"                      # линия BetCity (ad.betcity.ru)
+curl -X POST "localhost:8082/api/admin/feed/reserve"                      # жив ли резерв (Fonbet/BetCity/Лига Ставок)
+curl "localhost:8082/api/stats/roi?league=NHL&method=Метод1&season=2025/2026"
+curl "localhost:8082/api/stats/seasons?league=NHL&method=Метод1"
+curl "localhost:8082/api/stats/roi/compare?league=NHL&market=TEAM_TOTAL&side=OVER&line=2.50&teamRef=AWAY"
+curl "localhost:8082/api/picks?league=NHL&minCoef=1.7&maxCoef=2.5&minRoi=0&minHit=60"  # лучшие по ROI и проходу
 ```

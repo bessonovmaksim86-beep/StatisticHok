@@ -137,3 +137,35 @@ import:
 logging:
   level:
     ru.hockey.stats: INFO
+
+---
+# ---------------------------------------------------------------------------
+#  Профиль portable: сервер работает без установленного MySQL.
+#
+#  Нужен для запуска «сразу после скачивания», когда на компьютере нет СУБД
+#  и её пароль неизвестен. Данные лежат в файле .\data\hockey-stats.mv.db
+#  рядом с jar; чтобы начать с чистого файла, достаточно удалить папку data.
+#
+#  Миграции Flyway намеренно выключены: они написаны под MySQL (TEMPORARY TABLE,
+#  ENGINE=InnoDB, REGEXP) и на H2 не выполняются. Схему создаёт сам Hibernate
+#  по сущностям, поэтому ddl-auto здесь update, а не validate.
+#
+#  Включение:  java -jar hockey-stats.jar --spring.profiles.active=portable
+#  либо переменная окружения SPRING_PROFILES_ACTIVE=portable.
+# ---------------------------------------------------------------------------
+spring:
+  config:
+    activate:
+      on-profile: portable
+  datasource:
+    # MODE=MySQL держит поведение близким к MySQL: регистронезависимые имена и
+    # приведение типов, чтобы запросы JPA вели себя одинаково на обеих базах.
+    url: jdbc:h2:file:./data/hockey-stats;MODE=MySQL;DATABASE_TO_LOWER=TRUE;AUTO_SERVER=TRUE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: update
+  flyway:
+    enabled: false
