@@ -24,12 +24,14 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import ru.hockey.stats.R
 import ru.hockey.stats.alert.DrawdownAlerts
 import ru.hockey.stats.calc.MarketLabels
+import ru.hockey.stats.calc.MethodCatalog
+import ru.hockey.stats.calc.MethodGroup
 import ru.hockey.stats.data.db.MarketStatEntity
 
 /**
- * Экран приложения: навигация с 6 вкладками как в десктопной версии.
+ * Экран приложения: навигация с 7 вкладками как в десктопной версии.
  *
- * Вкладки: Дашборд, Статистика, Стратегии, Подбор, Прогнозы, Матчи.
+ * Вкладки: Дашборд, Статистика, Стратегии, Подбор, Прогнозы, Матчи, Методы.
  * Алерты по просадке остаются как отдельные уведомления через WorkManager.
  */
 class MainActivity : ComponentActivity() {
@@ -56,7 +58,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** Верхний уровень навигации: 6 вкладок как в браузере. */
+/** Верхний уровень навигации: 7 вкладок как в браузере. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(state: AlertsUiState, vm: AlertsViewModel) {
@@ -67,7 +69,8 @@ fun MainScreen(state: AlertsUiState, vm: AlertsViewModel) {
         "Стратегии" to Icons.Default.Star,
         "Подбор" to Icons.Default.Search,
         "Прогнозы" to Icons.Default.Star,
-        "Матчи" to Icons.Default.List
+        "Матчи" to Icons.Default.List,
+        "Методы" to Icons.Default.Info
     )
 
     Scaffold(
@@ -92,6 +95,7 @@ fun MainScreen(state: AlertsUiState, vm: AlertsViewModel) {
             3 -> PicksTab(state, vm, Modifier.padding(padding))
             4 -> PredictionsTab(state, vm, Modifier.padding(padding))
             5 -> GamesTab(state, vm, Modifier.padding(padding))
+            6 -> MethodsTab(Modifier.padding(padding))
         }
     }
 }
@@ -392,6 +396,128 @@ private fun GameCard(game: GameRow) {
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 }
+            )
+        }
+    }
+}
+
+// ==================== СПРАВОЧНИК МЕТОДОВ ====================
+
+/**
+ * Вкладка «Методы»: что считает каждый источник прогноза счёта.
+ *
+ * Список статический — берётся из [MethodCatalog], а не из базы: описания одинаковы
+ * для всех чемпионатов и не зависят от импорта дампа.
+ */
+@Composable
+private fun MethodsTab(modifier: Modifier = Modifier) {
+    var group by remember { mutableStateOf<MethodGroup?>(null) }
+    var query by remember { mutableStateOf("") }
+
+    val items = MethodCatalog.all().filter { info ->
+        (group == null || info.group == group) &&
+            (query.isBlank() || info.name.contains(query, true)
+                || info.title.contains(query, true)
+                || info.description.contains(query, true)
+                || info.markets.contains(query, true))
+    }
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize().padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        item {
+            Text("Методы", style = MaterialTheme.typography.headlineMedium)
+        }
+        item {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text("Как читать этот список", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Каждый метод предсказывает счёт матча (например, 2:3), а ставки "
+                            + "выводятся из этого счёта: суммарное количество шайб — на общий "
+                            + "тотал, счёт каждой команды — на её индивидуальный тотал, разница — "
+                            + "на фору.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        "Страховка («_1», «_2») — это прибавление одной и двух шайб к суммарному "
+                            + "счёту метода: «Метод1» насчитал 2:3 (пять шайб), значит «Метод1_1» — "
+                            + "шесть, «Метод1_2» — семь. Поэтому она работает только на общем "
+                            + "тотале матча: индивидуальный тотал, фора и исход задаются самим "
+                            + "счётом, а не его суммой.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        "ROI считается по коэффициентам из архива ставок. Просадка и серия "
+                            + "ведутся по всем матчам метода независимо от наличия коэффициента.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        }
+
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterButton(
+                    label = "Все",
+                    selected = group == null,
+                    onClick = { group = null },
+                    modifier = Modifier.weight(1f)
+                )
+                MethodGroup.values().forEach { g ->
+                    FilterButton(
+                        label = g.title.split(" ").first(),
+                        selected = group == g,
+                        onClick = { group = g },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        item {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                label = { Text("Поиск") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        item {
+            Text("Найдено: ${items.size}", style = MaterialTheme.typography.bodySmall)
+        }
+
+        items(items, key = { it.name }) { info ->
+            MethodCard(info)
+        }
+    }
+}
+
+/** Карточка одного метода: имя, группа, описание и рынки. */
+@Composable
+private fun MethodCard(info: ru.hockey.stats.calc.MethodInfo) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(info.name, style = MaterialTheme.typography.titleMedium)
+            Text(info.title, style = MaterialTheme.typography.bodyMedium)
+            AssistChip(
+                onClick = { },
+                label = { Text(info.group.title, style = MaterialTheme.typography.labelSmall) }
+            )
+            Text(info.description, style = MaterialTheme.typography.bodySmall)
+            Text(
+                "Рынки: ${info.markets}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

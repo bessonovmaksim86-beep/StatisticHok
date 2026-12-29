@@ -3,6 +3,7 @@ package ru.hockey.stats.web;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
+import ru.hockey.stats.calc.MethodCatalog;
 import ru.hockey.stats.calc.Methods;
 import ru.hockey.stats.calc.MarketParams;
 import ru.hockey.stats.calc.StrategyCalculatorService;
@@ -65,6 +66,12 @@ public class StatsController {
     @GetMapping("/methods")
     public List<String> methods() {
         return Methods.all();
+    }
+
+    /** Справочник методов: описание каждого источника и рынки, на которых он работает. */
+    @GetMapping("/methods/info")
+    public List<MethodCatalog.MethodInfo> methodsInfo() {
+        return MethodCatalog.all();
     }
 
     @GetMapping("/leagues")

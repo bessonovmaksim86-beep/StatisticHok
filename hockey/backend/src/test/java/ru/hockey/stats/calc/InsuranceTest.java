@@ -57,59 +57,48 @@ class InsuranceTest {
     }
 
     @Test
-    void teamTotalKeepsTeamRef() {
-        ScorePicks.Pick shifted = Insurance.shift(
-                pick(MarketParams.TEAM_TOTAL, MarketParams.OVER, "2.50", MarketParams.HOME), 1).orElseThrow();
-        assertEquals(0, shifted.line().compareTo(d("1.50")));
-        assertEquals(MarketParams.HOME, shifted.teamRef());
+    void teamTotalIsNotInsured() {
+        // Страховка живёт только на общем тотале матча: индивидуальный тотал диктуется
+        // счётом самой команды, а не его суммой, поэтому на нём ступени «_1»/«_2» не строятся.
+        assertTrue(Insurance.shift(pick(MarketParams.TEAM_TOTAL, MarketParams.OVER, "2.50",
+                MarketParams.HOME), 1).isEmpty());
+        assertTrue(Insurance.shift(pick(MarketParams.TEAM_TOTAL, MarketParams.UNDER, "2.50",
+                MarketParams.AWAY), 2).isEmpty());
     }
 
     @Test
-    void handicapShiftsTowardsTheBettingSide() {
-        // Хозяева с форой −1,5 → страховка −0,5, затем +0,5.
-        assertEquals(0, Insurance.shift(pick(MarketParams.HANDICAP, MarketParams.HOME, "-1.50", null), 1)
-                .orElseThrow().line().compareTo(d("-0.50")));
-        assertEquals(0, Insurance.shift(pick(MarketParams.HANDICAP, MarketParams.HOME, "-1.50", null), 2)
-                .orElseThrow().line().compareTo(d("0.50")));
-        // Линия хранится от лица хозяев. Значение +1,5 — это «гости −1,5» (жёсткая ставка),
-        // страховка для неё — «гости −0,5» (линия хозяев +0,5), затем «гости 0» (линия −0,5).
-        assertEquals(0, Insurance.shift(pick(MarketParams.HANDICAP, MarketParams.AWAY, "1.50", null), 1)
-                .orElseThrow().line().compareTo(d("0.50")));
-        assertEquals(0, Insurance.shift(pick(MarketParams.HANDICAP, MarketParams.AWAY, "1.50", null), 2)
-                .orElseThrow().line().compareTo(d("-0.50")));
+    void handicapIsNotInsured() {
+        // Фора выводится из разности счёта, а не из его суммы — страховки на ней нет.
+        assertTrue(Insurance.shift(pick(MarketParams.HANDICAP, MarketParams.HOME, "-1.50", null), 1)
+                .isEmpty());
+        assertTrue(Insurance.shift(pick(MarketParams.HANDICAP, MarketParams.HOME, "-1.50", null), 2)
+                .isEmpty());
+        assertTrue(Insurance.shift(pick(MarketParams.HANDICAP, MarketParams.AWAY, "1.50", null), 1)
+                .isEmpty());
     }
 
     @Test
-    void handicapShiftMakesTheBetEasierToPass() {
-        // Страховка обязана быть мягче базовой ставки: линия сдвигается так, чтобы ставка
-        // проходила чаще. Проверка на том же фактическом результате (разница +1):
-        // хозяева −1,5 не проходят, −0,5 проходят.
+    void matchResultAndBinaryMarketsAreNotInsured() {
+        // Исход и «обе забьют» — бинарные события: сдвигать линию не на что.
+        assertTrue(Insurance.shift(
+                pick(MarketParams.MATCH_RESULT, MarketParams.HOME_WIN, "0.50", null), 1).isEmpty());
+        assertTrue(Insurance.shift(
+                pick(MarketParams.MATCH_RESULT, MarketParams.DRAW, "0.50", null), 1).isEmpty());
+        assertTrue(Insurance.shift(
+                pick(MarketParams.BOTH_SCORE, MarketParams.OVER, "0.50", null), 1).isEmpty());
+    }
+
+    @Test
+    void handicapSettlesByAdjustedDifference() {
+        // Расчёт форы: линия хранится от лица хозяев, actual — фактическая разница шайб.
         assertEquals(BetEvaluator.Outcome.LOSE, BetEvaluator.settle(
                 MarketParams.HANDICAP, MarketParams.HOME, d("-1.50"), 0, 1));
         assertEquals(BetEvaluator.Outcome.WIN, BetEvaluator.settle(
                 MarketParams.HANDICAP, MarketParams.HOME, d("-0.50"), 0, 1));
-        // Гости −1,5 (линия хозяев +1,5) при разнице +1 не проходят, а страховка
-        // «гости −0,5» (линия хозяев +0,5) — проходит. Проверка на разнице −1:
-        // «гости −1,5» не проходят, «гости +0,5» (линия −0,5) — проходят.
         assertEquals(BetEvaluator.Outcome.LOSE, BetEvaluator.settle(
                 MarketParams.HANDICAP, MarketParams.AWAY, d("1.50"), 0, -1));
         assertEquals(BetEvaluator.Outcome.WIN, BetEvaluator.settle(
                 MarketParams.HANDICAP, MarketParams.AWAY, d("-0.50"), 0, -1));
-    }
-
-    @Test
-    void homeWinInsuresIntoDoubleChanceOnlyOnFirstLevel() {
-        ScorePicks.Pick insured = Insurance.shift(
-                pick(MarketParams.MATCH_RESULT, MarketParams.HOME_WIN, "0.50", null), 1).orElseThrow();
-        assertEquals(MarketParams.DOUBLE_CHANCE, insured.market());
-        assertEquals(MarketParams.HOME, insured.side());
-
-        // Второй ступени у исхода нет: «не проиграет» — уже самая мягкая линия.
-        assertTrue(Insurance.shift(
-                pick(MarketParams.MATCH_RESULT, MarketParams.HOME_WIN, "0.50", null), 2).isEmpty());
-        // Ничью страховать нечем.
-        assertTrue(Insurance.shift(
-                pick(MarketParams.MATCH_RESULT, MarketParams.DRAW, "0.50", null), 1).isEmpty());
     }
 
     @Test
@@ -141,5 +130,19 @@ class InsuranceTest {
     @Test
     void picksForLevelZeroMatchesScorePicks() {
         assertEquals(ScorePicks.forScore(2, 3).size(), Insurance.picksFor("Метод1", 2, 3).size());
+    }
+
+    @Test
+    void insuredLevelKeepsOnlyMatchTotals() {
+        // «Метод1_1» даёт только общий тотал матча — на остальных рынках ставок нет вовсе.
+        List<ScorePicks.Pick> picks = Insurance.picksFor("Метод1_1", 2, 3);
+        assertTrue(!picks.isEmpty());
+        assertTrue(picks.stream().allMatch(p -> MarketParams.TOTAL.equals(p.market())));
+        // Базовый счёт 2:3 — пять шайб, значит базовые ставки: ТБ 4,5, ТМ 5,5, ТМ 6,5.
+        // Ступень «_1» сдвигает каждую на шаг в безопасную сторону: ТБ 3,5, ТМ 6,5, ТМ 7,5.
+        List<String> lines = picks.stream()
+                .map(p -> p.side() + " " + p.line().toPlainString())
+                .sorted().toList();
+        assertEquals(List.of("OVER 3.50", "UNDER 6.50", "UNDER 7.50"), lines);
     }
 }

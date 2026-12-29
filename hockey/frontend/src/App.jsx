@@ -6,6 +6,7 @@ import Stats from './tabs/Stats.jsx'
 import Predictions from './tabs/Predictions.jsx'
 import Picks from './tabs/Picks.jsx'
 import Strategies from './tabs/Strategies.jsx'
+import Methods from './tabs/Methods.jsx'
 import Nba from './tabs/Nba.jsx'
 
 const HOCKEY_TABS = [
@@ -14,7 +15,8 @@ const HOCKEY_TABS = [
   { id: 'strategies', title: 'Стратегии' },
   { id: 'picks', title: 'Подбор ставок' },
   { id: 'predictions', title: 'Прогнозы' },
-  { id: 'games', title: 'Матчи' }
+  { id: 'games', title: 'Матчи' },
+  { id: 'methods', title: 'Методы' }
 ]
 
 /**
@@ -208,6 +210,8 @@ export default function App() {
           {tab === 'games' && league && (
             <Games league={league} leagues={hockeyLeagues} setLeague={setLeague} />
           )}
+          {/* Справочник методов не зависит от лиги: описания одинаковы для всех чемпионатов. */}
+          {tab === 'methods' && <Methods />}
         </>
       )}
 

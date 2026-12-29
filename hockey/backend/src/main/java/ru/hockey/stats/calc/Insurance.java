@@ -15,17 +15,13 @@ import java.util.Optional;
  * или на 2 ({@code _2}) шайбы.
  *
  * <p>Сдвиг всегда в сторону «проходит чаще», поэтому для «больше» линия уменьшается,
- * для «меньше» — увеличивается, а для форы линия растёт в пользу той стороны, на которую
- * ставим:
- * <ul>
- *   <li>тотал матча и тотал команды: больше 5,5 → 4,5 → 3,5; меньше 5,5 → 6,5 → 7,5;</li>
- *   <li>фора: линия хранится от лица хозяев, поэтому она всегда сдвигается в сторону,
- *       где ставка проходит чаще: хозяева −1,5 → −0,5 → +0,5, гости −1,5 (линия хозяев
- *       +1,5) → −0,5 (линия +0,5) → +0,5 (линия −0,5);</li>
- *   <li>исход: П1 → «двойной шанс 1X» (хозяева не проиграют в основное время),
- *       П2 → «2X». Второй ступени у исхода нет: «не проиграет» уже крайняя мягкая линия;</li>
- *   <li>«обе забьют» — бинарный рынок, сдвигать нечего.</li>
- * </ul>
+ * для «меньше» — увеличивается.
+ *
+ * <p><b>Только общий тотал матча.</b> Ступени страховки имеют смысл единственно для
+ * суммарного счёта: метод выдаёт счёт (скажем, 2:3 — пять шайб), а «Метод1_1» и «Метод1_2»
+ * — это тот же прогноз, у которого к количеству шайб прибавлена одна или две (шесть и семь).
+ * На остальных рынках сдвигать нечего: индивидуальный тотал команды, фора и исход выводятся
+ * из самого счёта, а не из его суммы, поэтому там страховка не считается вовсе.
  *
  * <p>Коэффициент страховочной ставки берётся из архива <b>по новой линии</b>. Если
  * котировки на неё нет, матч в статистику не попадает (правило пользователя: «выкидываем»)
@@ -35,9 +31,6 @@ public final class Insurance {
 
     /** Ступени страховки: {@code Метод1_1} и {@code Метод1_2}. */
     public static final List<Integer> LEVELS = List.of(1, 2);
-
-    /** Служебная линия бинарных рынков — та же, что у {@link ScorePicks}. */
-    private static final BigDecimal BINARY_LINE = new BigDecimal("0.50");
 
     private Insurance() {
     }
@@ -85,33 +78,25 @@ public final class Insurance {
     /**
      * Страховочная ставка: та же сторона, линия сдвинута на {@code level} шагов.
      *
-     * @return пустой результат, если у рынка нет второй ступени (исход, «обе забьют»)
+     * @return пустой результат для всех рынков кроме общего тотала матча —
+     *         там страховка не определяется вовсе
      */
     public static Optional<ScorePicks.Pick> shift(ScorePicks.Pick pick, int level) {
         if (level <= 0) {
             return Optional.of(pick);
         }
+        // Страховка существует только для общего тотала матча: см. javadoc класса.
+        // Индивидуальный тотал, фора, «обе забьют» и исход диктуются самим счётом,
+        // а не его суммой, поэтому на них ступени «_1» / «_2» не строятся.
+        if (!MarketParams.TOTAL.equals(pick.market())) {
+            return Optional.empty();
+        }
         BigDecimal step = BigDecimal.valueOf(level);
-        return switch (pick.market()) {
-            case MarketParams.TOTAL, MarketParams.TEAM_TOTAL -> Optional.of(new ScorePicks.Pick(
-                    pick.market(), pick.side(),
-                    MarketParams.OVER.equals(pick.side())
-                            ? pick.line().subtract(step) : pick.line().add(step),
-                    pick.teamRef(), pick.predicted()));
-            case MarketParams.HANDICAP -> Optional.of(new ScorePicks.Pick(
-                    pick.market(), pick.side(),
-                    MarketParams.HOME.equals(pick.side())
-                            ? pick.line().add(step) : pick.line().subtract(step),
-                    null, pick.predicted()));
-            // Исход: П1 → «1X», П2 → «2X». Ничью страховать нечем — «не проиграет»
-            // для неё не существует, а «обе забьют» — бинарный рынок.
-            case MarketParams.MATCH_RESULT -> level == 1 && !MarketParams.DRAW.equals(pick.side())
-                    ? Optional.of(new ScorePicks.Pick(MarketParams.DOUBLE_CHANCE,
-                    MarketParams.HOME_WIN.equals(pick.side()) ? MarketParams.HOME : MarketParams.AWAY,
-                    BINARY_LINE, null, pick.predicted()))
-                    : Optional.empty();
-            default -> Optional.empty();
-        };
+        return Optional.of(new ScorePicks.Pick(
+                pick.market(), pick.side(),
+                MarketParams.OVER.equals(pick.side())
+                        ? pick.line().subtract(step) : pick.line().add(step),
+                pick.teamRef(), pick.predicted()));
     }
 
     /** Все ставки метода с учётом ступени страховки: базовая и, если есть, сдвинутая. */

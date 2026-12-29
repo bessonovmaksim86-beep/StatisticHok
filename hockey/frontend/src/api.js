@@ -50,6 +50,7 @@ export const api = {
   summary: () => request('/summary'),
   leagues: () => request('/leagues'),
   methods: () => request('/methods'),
+  methodsInfo: () => request('/methods/info'),
   games: (league, params = {}) => {
     const q = new URLSearchParams()
     if (league) q.set('league', league)
